@@ -1,0 +1,2308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0E1420">
+<title>How a Machine Learns to Recognise a Cat · AI Applications (EC53302FP)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0E1420; --ink-2:#131B2B; --panel:#1A2334; --panel-2:#223049; --line:#2A3A55;
+    --signal:#34E0C4; --activate:#C7ED4F; --predict:#FF7E6B; --struct:#8A7BF7;
+    --text:#EAF0F8; --muted:#9DABC2; --faint:#5D6E88;
+    --display:"Space Grotesk",system-ui,sans-serif;
+    --body:"IBM Plex Sans",system-ui,sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,monospace;
+    --edge:clamp(20px,6vw,96px);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:var(--body); color:var(--text);
+    background:
+      radial-gradient(1200px 700px at 82% -8%, rgba(52,224,196,.10), transparent 60%),
+      radial-gradient(900px 700px at 0% 108%, rgba(138,123,247,.10), transparent 55%),
+      var(--ink);
+    overflow:hidden; -webkit-font-smoothing:antialiased;
+  }
+  body::before{
+    content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
+    background-image:
+      linear-gradient(rgba(90,120,160,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(90,120,160,.045) 1px, transparent 1px);
+    background-size:34px 34px;
+    mask-image:radial-gradient(120% 120% at 50% 40%, #000 55%, transparent 100%);
+  }
+
+  .deck{position:fixed;inset:0;overflow:hidden;z-index:1}
+  .track{display:flex;height:100%;transition:transform .6s cubic-bezier(.7,.02,.16,1);will-change:transform}
+  .slide{flex:0 0 100vw;width:100vw;height:100%;display:grid;place-items:center;
+         padding:clamp(72px,10vh,110px) var(--edge) clamp(92px,12vh,116px)}
+  .inner{width:min(1100px,100%)}
+
+  .eyebrow{display:inline-flex;align-items:center;gap:12px;font-family:var(--mono);
+           font-size:.76rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;
+           color:var(--signal);margin-bottom:18px}
+  .eyebrow .num{color:var(--ink);background:var(--signal);font-weight:600;padding:2px 8px;border-radius:5px;letter-spacing:.05em}
+  .eyebrow .sec{color:var(--muted)}
+  .eyebrow.quiz-eb{color:var(--activate)}
+  .eyebrow.quiz-eb .num{background:var(--activate)}
+  h1{font-family:var(--display);font-weight:700;line-height:1.02;font-size:clamp(2.5rem,6.4vw,5.1rem);letter-spacing:-.02em}
+  h2{font-family:var(--display);font-weight:600;line-height:1.08;font-size:clamp(1.9rem,4.6vw,3.3rem);letter-spacing:-.015em}
+  .lede{font-size:clamp(1.1rem,1.8vw,1.45rem);color:var(--muted);max-width:44ch;line-height:1.5;margin-top:18px}
+  p.body{font-size:clamp(1.05rem,1.5vw,1.28rem);line-height:1.6;max-width:52ch}
+  .accent{color:var(--signal)} .accent-2{color:var(--activate)} .accent-3{color:var(--predict)} .accent-4{color:var(--struct)}
+  strong{font-weight:600;color:var(--text)}
+  .mono{font-family:var(--mono)}
+
+  .two{display:grid;grid-template-columns:1.02fr .98fr;gap:clamp(28px,4vw,60px);align-items:center}
+
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px 20px}
+  .card .big{font-size:2.4rem;line-height:1;display:block;margin-bottom:12px}
+  .card h3{font-family:var(--display);font-weight:600;font-size:1.2rem;margin-bottom:8px}
+  .card p{color:var(--muted);font-size:1rem;line-height:1.5}
+  .card .idx{font-family:var(--mono);font-size:.72rem;color:var(--faint);letter-spacing:.1em}
+
+  .pill{display:inline-block;font-family:var(--mono);font-size:.74rem;letter-spacing:.08em;
+        padding:6px 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted)}
+
+  .note{margin-top:22px;padding:15px 18px;border-left:3px solid var(--activate);
+        background:rgba(199,237,79,.06);border-radius:0 10px 10px 0;color:var(--muted);
+        font-size:1.02rem;line-height:1.5;max-width:70ch}
+  .note b{color:var(--activate)}
+  .note.coral{border-left-color:var(--predict);background:rgba(255,126,107,.07)}
+  .note.coral b{color:var(--predict)}
+
+  /* ---------- NEW WORD term cards ---------- */
+  .term-center{text-align:center;display:grid;place-items:center;gap:0}
+  .term-kicker{font-family:var(--mono);font-size:.8rem;letter-spacing:.22em;text-transform:uppercase;
+               color:var(--activate);margin-bottom:26px;display:inline-flex;align-items:center;gap:10px}
+  .term-kicker::before,.term-kicker::after{content:"";width:34px;height:1px;background:var(--line)}
+  .term-word{font-family:var(--display);font-weight:700;line-height:1;letter-spacing:-.02em;
+             font-size:clamp(2.6rem,9.5vw,6.6rem);
+             background:linear-gradient(90deg,var(--signal),var(--activate));
+             -webkit-background-clip:text;background-clip:text;color:transparent}
+  .term-word span{display:inline-block;animation:popIn .55s cubic-bezier(.2,1.4,.4,1) backwards}
+  @keyframes popIn{from{opacity:0;transform:translateY(24px) scale(.7)}to{opacity:1;transform:none}}
+  .term-break{font-family:var(--mono);color:var(--muted);margin-top:30px;font-size:clamp(.9rem,1.5vw,1.1rem);line-height:1.7}
+  .term-break b{color:var(--text);font-weight:600}
+  .term-plain{font-size:clamp(1.15rem,2vw,1.5rem);margin-top:20px;color:var(--text);max-width:34ch;line-height:1.5}
+  .term-zoom{margin-top:34px;font-family:var(--mono);font-size:.78rem;color:var(--faint);
+             animation:nudge 2s ease-in-out infinite}
+  @keyframes nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(8px)}}
+
+  /* hero pixels */
+  .hero-pix{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;width:min(300px,70vw)}
+  .hero-pix i{aspect-ratio:1;border-radius:6px;background:var(--panel-2);animation:blip 3.2s ease-in-out infinite}
+  @keyframes blip{0%,100%{background:var(--panel-2)}50%{background:var(--signal)}}
+
+  /* pipeline */
+  .pipe{display:flex;align-items:stretch;flex-wrap:wrap;background:var(--ink-2);
+        border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:30px;overflow-x:auto}
+  .stage{flex:1 1 0;min-width:100px;text-align:center;padding:14px 8px;position:relative}
+  .stage+.stage::before{content:"→";position:absolute;left:-9px;top:44%;color:var(--faint);font-size:1.15rem}
+  .stage .lab{font-family:var(--display);font-weight:600;font-size:1rem}
+  .stage .sub{font-family:var(--mono);font-size:.68rem;color:var(--faint);margin-top:5px}
+  .stage .dot{width:44px;height:44px;margin:0 auto 10px;border-radius:11px;display:grid;place-items:center;
+              font-size:1.25rem;font-family:var(--mono);font-weight:600}
+  .pipe.anim .stage .dot{animation:glowStage 4.9s ease-in-out infinite}
+  .pipe.anim .stage:nth-child(1) .dot{animation-delay:0s}
+  .pipe.anim .stage:nth-child(2) .dot{animation-delay:.7s}
+  .pipe.anim .stage:nth-child(3) .dot{animation-delay:1.4s}
+  .pipe.anim .stage:nth-child(4) .dot{animation-delay:2.1s}
+  .pipe.anim .stage:nth-child(5) .dot{animation-delay:2.8s}
+  .pipe.anim .stage:nth-child(6) .dot{animation-delay:3.5s}
+  @keyframes glowStage{0%,18%,100%{box-shadow:0 0 0 0 rgba(52,224,196,0);transform:scale(1)}
+                       8%{box-shadow:0 0 0 8px rgba(52,224,196,.18);transform:scale(1.12)}}
+
+  /* learning loop */
+  .loop{display:flex;align-items:center;justify-content:center;gap:clamp(10px,3vw,26px);margin-top:30px;flex-wrap:wrap}
+  .loop .lcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+               padding:22px 18px;text-align:center;width:clamp(150px,22vw,210px);animation:loopGlow 4.2s ease-in-out infinite}
+  .loop .lcard .big{font-size:2.3rem;display:block;margin-bottom:10px}
+  .loop .lcard h3{font-family:var(--display);font-size:1.15rem;margin-bottom:6px}
+  .loop .lcard p{color:var(--muted);font-size:.95rem;line-height:1.45}
+  .loop .larrow{font-size:1.5rem;color:var(--faint)}
+  .loop .lcard:nth-child(1){animation-delay:0s}
+  .loop .lcard:nth-child(3){animation-delay:1.4s}
+  .loop .lcard:nth-child(5){animation-delay:2.8s}
+  @keyframes loopGlow{0%,26%,100%{border-color:var(--line);box-shadow:none}
+                      10%{border-color:var(--signal);box-shadow:0 0 0 5px rgba(52,224,196,.12)}}
+  .loop-repeat{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:20px;
+               font-family:var(--mono);font-size:.85rem;color:var(--muted)}
+  .loop-repeat .spin{display:inline-block;animation:spinny 2.4s linear infinite;font-size:1.2rem}
+  @keyframes spinny{to{transform:rotate(360deg)}}
+
+  /* image ⇄ numbers flip */
+  .flip-wrap{display:grid;place-items:center;gap:18px}
+  .flip{position:relative;width:min(300px,72vw);aspect-ratio:1}
+  .flip .face{position:absolute;inset:0;display:grid;place-items:center;border-radius:18px;
+              border:1px solid var(--line);transition:opacity .5s, transform .5s}
+  .face.photo{background:linear-gradient(135deg,#22314b,#182234);font-size:clamp(90px,18vw,140px)}
+  .face.nums{background:#0B111C;opacity:0;transform:scale(.96);padding:14px}
+  .flip.show-nums .photo{opacity:0;transform:scale(1.04)}
+  .flip.show-nums .nums{opacity:1;transform:scale(1)}
+  .numgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;width:100%;height:100%}
+  .numgrid span{border-radius:5px;display:grid;place-items:center;font-family:var(--mono);
+                font-size:.72rem;font-weight:600}
+  .btn{font-family:var(--mono);font-size:.85rem;color:var(--ink);background:var(--signal);
+       border:none;border-radius:10px;padding:12px 20px;cursor:pointer;font-weight:600;transition:.2s}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 8px 22px -8px rgba(52,224,196,.5)}
+
+  /* quiz */
+  .quiz{background:var(--panel);border:1px solid var(--line);border-radius:18px;
+        padding:clamp(22px,3vw,34px);max-width:640px}
+  .quiz .q{font-family:var(--display);font-weight:600;font-size:clamp(1.2rem,2.2vw,1.6rem);
+           line-height:1.35;margin-bottom:20px}
+  .quiz .opts{display:grid;gap:12px}
+  .quiz .opts button{font-family:var(--body);font-size:clamp(1rem,1.5vw,1.15rem);text-align:left;
+        color:var(--text);background:var(--ink-2);border:1px solid var(--line);border-radius:12px;
+        padding:15px 18px;cursor:pointer;transition:border-color .2s, background .2s;display:flex;gap:12px;align-items:center}
+  .quiz .opts button .key{font-family:var(--mono);font-size:.78rem;color:var(--faint);
+        border:1px solid var(--line);border-radius:6px;padding:2px 8px;flex:0 0 auto}
+  .quiz .opts button:hover{border-color:var(--signal)}
+  .quiz .opts button.right{border-color:var(--activate);background:rgba(199,237,79,.10)}
+  .quiz .opts button.right .key{color:var(--activate);border-color:var(--activate)}
+  .quiz .opts button.wrong{border-color:var(--predict);background:rgba(255,126,107,.08);animation:shake .35s}
+  .quiz .opts button.wrong .key{color:var(--predict);border-color:var(--predict)}
+  .quiz.done .opts button{cursor:default}
+  .quiz.done .opts button:not(.right){opacity:.45}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}
+                   50%{transform:translateX(6px)}75%{transform:translateX(-4px)}}
+  .quiz .expl{margin-top:18px;padding:13px 16px;border-left:3px solid var(--activate);
+        background:rgba(199,237,79,.06);border-radius:0 10px 10px 0;color:var(--muted);
+        font-size:1rem;line-height:1.5;opacity:0;max-height:0;overflow:hidden;transition:opacity .4s, max-height .4s}
+  .quiz.done .expl{opacity:1;max-height:200px}
+  .quiz .expl b{color:var(--activate)}
+  .quiz-duo{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .quiz-duo .quiz{max-width:none}
+
+  /* code */
+  .code-wrap{background:#0B111C;border:1px solid var(--line);border-radius:14px;overflow:hidden;
+             box-shadow:0 24px 60px -30px rgba(0,0,0,.7)}
+  .code-head{display:flex;align-items:center;gap:8px;padding:11px 16px;border-bottom:1px solid var(--line);background:#0E1522}
+  .code-head .dots3{display:flex;gap:6px}
+  .code-head .dots3 i{width:11px;height:11px;border-radius:50%;display:block}
+  .code-head .fname{font-family:var(--mono);font-size:.78rem;color:var(--faint);margin-left:8px}
+  pre{margin:0;padding:18px 20px;overflow-x:auto;font-family:var(--mono);
+      font-size:clamp(.82rem,1.1vw,.98rem);line-height:1.75}
+  code{font-family:var(--mono);white-space:pre}
+  .tok-kw{color:var(--struct)} .tok-str{color:var(--activate)} .tok-com{color:var(--faint);font-style:italic}
+  .tok-num{color:var(--predict)} .tok-fn{color:var(--signal)}
+
+  .annot{display:grid;gap:12px;margin-top:20px}
+  .annot .a{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:baseline}
+  .annot .a code{font-size:.84rem;color:var(--signal);background:rgba(52,224,196,.08);
+                 padding:3px 9px;border-radius:6px;white-space:nowrap}
+  .annot .a span{color:var(--muted);font-size:1.02rem;line-height:1.45}
+  .annot .a span b{color:var(--text)}
+
+  .maptbl{width:100%;border-collapse:collapse;margin-top:26px;font-size:1.02rem}
+  .maptbl th{text-align:left;font-family:var(--mono);font-size:.7rem;letter-spacing:.12em;
+             text-transform:uppercase;color:var(--faint);padding:0 14px 12px;font-weight:500}
+  .maptbl td{padding:13px 14px;border-top:1px solid var(--line);vertical-align:top}
+  .maptbl td:first-child{color:var(--text);font-weight:500;width:36%}
+  .maptbl td code{font-family:var(--mono);color:var(--signal);font-size:.88rem}
+  .maptbl td:last-child{color:var(--muted)}
+
+  /* SVG animations */
+  .flow{stroke-dasharray:5 9;animation:flowdash 1.1s linear infinite}
+  @keyframes flowdash{to{stroke-dashoffset:-14}}
+
+  .kernel-move{animation:slideK 6s steps(1) infinite}
+  @keyframes slideK{
+    0%{transform:translate(0,0)}11%{transform:translate(32px,0)}22%{transform:translate(64px,0)}
+    33%{transform:translate(0,32px)}44%{transform:translate(32px,32px)}55%{transform:translate(64px,32px)}
+    66%{transform:translate(0,64px)}77%{transform:translate(32px,64px)}88%{transform:translate(64px,64px)}
+    100%{transform:translate(0,0)}}
+  .out-cell{opacity:.14;animation:popCell 6s steps(1) infinite}
+  @keyframes popCell{0%{opacity:1}11%{opacity:.25}100%{opacity:.25}}
+
+  .pool-win{animation:poolMove 4.8s steps(1) infinite}
+  @keyframes poolMove{0%{transform:translate(0,0)}25%{transform:translate(46px,0)}
+                      50%{transform:translate(0,46px)}75%{transform:translate(46px,46px)}100%{transform:translate(0,0)}}
+  .pool-out{animation:poolPop 4.8s steps(1) infinite;opacity:.15}
+  @keyframes poolPop{0%{opacity:1}25%{opacity:.3}100%{opacity:.3}}
+
+  .relu-dot{offset-path:path('M20,130 L110,130 L190,50');
+            animation:runPath 3.4s ease-in-out infinite alternate}
+  @keyframes runPath{from{offset-distance:0%}to{offset-distance:100%}}
+
+  .bar{transform-origin:left center;animation:growBar 5s ease-out infinite}
+  @keyframes growBar{0%{transform:scaleX(0)}22%{transform:scaleX(1)}100%{transform:scaleX(1)}}
+
+  .draw-line{stroke-dasharray:340;stroke-dashoffset:340;animation:drawIt 4.5s ease-out infinite}
+  @keyframes drawIt{0%{stroke-dashoffset:340}55%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+
+  .float-emoji{display:inline-block;animation:floaty 3.4s ease-in-out infinite}
+  @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+
+  .rgb-stack{position:relative;width:110px;height:110px;margin:0 auto}
+  .rgb-stack i{position:absolute;inset:0;border-radius:14px;border:1px solid rgba(255,255,255,.14)}
+  .rgb-stack i:nth-child(1){background:rgba(255,107,107,.75);animation:splitR 4s ease-in-out infinite}
+  .rgb-stack i:nth-child(2){background:rgba(107,255,157,.72);animation:splitG 4s ease-in-out infinite}
+  .rgb-stack i:nth-child(3){background:rgba(107,157,255,.72);animation:splitB 4s ease-in-out infinite}
+  @keyframes splitR{0%,15%,85%,100%{transform:translate(0,0)}40%,60%{transform:translate(-34px,-26px)}}
+  @keyframes splitG{0%,15%,85%,100%{transform:translate(0,0)}40%,60%{transform:translate(0,10px)}}
+  @keyframes splitB{0%,15%,85%,100%{transform:translate(0,0)}40%,60%{transform:translate(34px,-26px)}}
+
+  .pulse-num{animation:pnum 2.2s ease-in-out infinite}
+  @keyframes pnum{0%,100%{opacity:.55}50%{opacity:1}}
+
+  /* chrome */
+  .topbar{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;
+          justify-content:space-between;padding:18px var(--edge);pointer-events:none}
+  .brand{font-family:var(--mono);font-size:.76rem;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+  .brand b{color:var(--text)}
+  .counter{font-family:var(--mono);font-size:.78rem;color:var(--muted)}
+  .counter b{color:var(--signal)}
+  .progress{position:fixed;top:0;left:0;height:3px;z-index:30;width:0;
+            background:linear-gradient(90deg,var(--signal),var(--activate));
+            transition:width .5s cubic-bezier(.7,.02,.16,1)}
+  .nav{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;align-items:center;
+       justify-content:space-between;gap:16px;padding:16px var(--edge) 20px}
+  .dots{display:flex;gap:7px;flex-wrap:wrap;max-width:58vw;justify-content:center}
+  .dots button{width:9px;height:9px;padding:0;border:none;border-radius:50%;background:var(--line);cursor:pointer;transition:.25s}
+  .dots button:hover{background:var(--faint)}
+  .dots button[aria-current="true"]{background:var(--signal);transform:scale(1.35)}
+  .dots button.qdot{border-radius:3px;background:rgba(199,237,79,.4)}
+  .dots button.qdot[aria-current="true"]{background:var(--activate)}
+  .arrows{display:flex;gap:10px}
+  .arrows button{font-family:var(--mono);font-size:.82rem;color:var(--text);background:var(--panel);
+                 border:1px solid var(--line);border-radius:10px;padding:10px 16px;cursor:pointer;transition:.2s}
+  .arrows button:hover{border-color:var(--signal);color:var(--signal)}
+  .arrows button:disabled{opacity:.3;cursor:not-allowed}
+  .arrows button:focus-visible,.dots button:focus-visible,.btn:focus-visible,.quiz .opts button:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
+  .hint{font-family:var(--mono);font-size:.7rem;color:var(--faint)}
+
+  @media (max-width:820px){
+    .two{grid-template-columns:1fr;gap:26px}
+    .cards{grid-template-columns:1fr}
+    .quiz-duo{grid-template-columns:1fr}
+    .hint{display:none}
+    .dots{max-width:44vw}
+    .two .fig-side{order:2}
+  }
+  @media (max-width:520px){ .dots{display:none} }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important}
+    .out-cell,.pool-out{opacity:.7 !important}
+    .term-word span{animation:none !important}
+  }
+
+  /* ---------- CAT CASE-STUDY STORY ---------- */
+  .slide{position:relative}
+  .case-line{display:inline-flex;align-items:center;gap:10px;font-family:var(--mono);font-size:.76rem;
+             color:var(--muted);letter-spacing:.05em;margin-top:22px;padding:9px 13px;border:1px solid var(--line);
+             border-radius:999px;background:rgba(26,35,52,.72)}
+  .case-line b{color:var(--signal)}
+  .cat-card{position:relative;background:linear-gradient(145deg,#1B263B,#121A29);border:1px solid var(--line);
+            border-radius:22px;padding:18px;box-shadow:0 30px 70px -38px rgba(0,0,0,.9)}
+  .cat-card::after{content:"";position:absolute;inset:10px;border:1px solid rgba(255,255,255,.035);border-radius:15px;pointer-events:none}
+  .cat-card .meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;
+                  font-family:var(--mono);font-size:.74rem;color:var(--faint)}
+  .cat-card .meta b{color:var(--text)}
+  .cat-visual{width:100%;aspect-ratio:1;display:grid;place-items:center;border-radius:16px;overflow:hidden}
+  .cat-visual svg{display:block;width:100%;height:100%}
+  .cat-visual.hero{width:min(360px,76vw)}
+  .cat-visual.med{width:min(250px,64vw)}
+  .cat-visual.sm{width:78px;border-radius:12px;flex:0 0 auto}
+  .cat-visual.xs{width:50px;border-radius:10px;flex:0 0 auto}
+  .question-mark{position:absolute;right:-14px;top:-15px;width:68px;height:68px;border-radius:18px;display:grid;place-items:center;
+                 background:var(--predict);color:var(--ink);font-family:var(--display);font-size:2rem;font-weight:700;
+                 transform:rotate(5deg);box-shadow:0 12px 30px -14px rgba(255,126,107,.8)}
+  .prediction-stamp{position:absolute;right:-16px;bottom:36px;padding:10px 15px;border-radius:12px;
+                    background:var(--activate);color:var(--ink);font-family:var(--mono);font-weight:700;
+                    transform:rotate(-3deg);box-shadow:0 12px 30px -14px rgba(199,237,79,.7)}
+
+  .route-flow{display:flex;align-items:stretch;gap:10px;margin-top:30px;overflow-x:auto;padding-bottom:8px}
+  .route-step{flex:1 0 138px;background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px 12px;text-align:center;position:relative}
+  .route-step+.route-step::before{content:"→";position:absolute;left:-10px;top:48%;color:var(--faint)}
+  .route-step .cat-visual{width:76px;margin:0 auto 10px}
+  .route-step h3{font-family:var(--display);font-size:1rem;margin-bottom:4px}
+  .route-step p{font-family:var(--mono);font-size:.68rem;color:var(--faint);line-height:1.35}
+
+  .label-choices{display:grid;gap:11px;margin-top:22px}
+  .label-choice{display:flex;align-items:center;gap:13px;padding:13px 15px;border-radius:12px;background:var(--ink-2);border:1px solid var(--line)}
+  .label-choice .pct{margin-left:auto;font-family:var(--mono);color:var(--faint)}
+  .label-choice.active{border-color:var(--signal);background:rgba(52,224,196,.08)}
+  .label-choice.active .pct,.label-choice.active b{color:var(--signal)}
+
+  .story-bridge{margin-top:22px;padding:14px 17px;border-radius:12px;background:rgba(52,224,196,.055);border:1px solid rgba(52,224,196,.22);
+                color:var(--muted);font-size:1rem;line-height:1.48;max-width:74ch}
+  .story-bridge b{color:var(--signal)}
+  .story-bridge .arrow{color:var(--activate);font-family:var(--mono);margin-right:8px}
+
+  .example-split{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:28px}
+  .example-panel{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:22px}
+  .example-panel.good{border-color:var(--signal)}
+  .rule-list{display:grid;gap:10px;margin-top:15px}
+  .rule-item{font-family:var(--mono);font-size:.85rem;color:var(--muted);padding:9px 11px;background:var(--ink-2);border-radius:9px}
+  .rule-item.fail{text-decoration:line-through;color:var(--predict)}
+  .aug-mini{display:flex;gap:9px;align-items:center;margin-top:17px;flex-wrap:wrap}
+  .aug-mini .cat-visual{width:78px;border:1px solid var(--line)}
+  .aug-mini .tilt{transform:rotate(-8deg)}
+  .aug-mini .flipx{transform:scaleX(-1)}
+  .aug-mini .crop{clip-path:inset(11% 7% 5% 14% round 10px)}
+
+  .learn-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:28px}
+  .learn-step{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:17px 14px;text-align:center;position:relative}
+  .learn-step+.learn-step::before{content:"→";position:absolute;left:-11px;top:46%;color:var(--faint)}
+  .learn-step .cat-visual{width:82px;margin:0 auto 10px}
+  .learn-step .icon{font-size:1.8rem;display:block;margin-bottom:10px}
+  .learn-step h3{font-family:var(--display);font-size:1.05rem;margin-bottom:5px}
+  .learn-step p{font-size:.92rem;line-height:1.42;color:var(--muted)}
+  .learn-step.wrong{border-color:var(--predict)}
+  .learn-step.correct{border-color:var(--activate)}
+
+  .pixel-story{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px}
+  .pixel-story .arrow-big{font-size:1.8rem;color:var(--faint)}
+  .rgb-cats{display:flex;gap:11px;margin-top:18px;align-items:center}
+  .rgb-cats .cat-visual{width:76px}
+  .rgb-cats span{font-family:var(--mono);font-size:.72rem;color:var(--faint);text-align:center}
+
+  .nn-shell{background:var(--ink-2);border:1px solid var(--line);border-radius:18px;padding:14px}
+  .nn-shell svg{width:100%;height:auto;display:block}
+  .nn-note{display:flex;align-items:center;gap:12px;margin-top:13px;color:var(--muted);font-size:.95rem}
+  .nn-note .cat-visual{width:48px}
+
+  .scan-demo{display:grid;grid-template-columns:1fr auto 1fr;gap:18px;align-items:center}
+  .scan-photo{position:relative}
+  .scan-window{position:absolute;width:35%;height:35%;left:8%;top:5%;border:3px solid var(--activate);border-radius:8px;
+               background:rgba(199,237,79,.09);box-shadow:0 0 0 5px rgba(199,237,79,.09);animation:scanCat 5.2s steps(1) infinite}
+  @keyframes scanCat{0%{left:7%;top:5%}20%{left:38%;top:5%}40%{left:57%;top:28%}60%{left:32%;top:45%}80%{left:8%;top:50%}100%{left:7%;top:5%}}
+  .scan-arrow{font-size:1.8rem;color:var(--faint)}
+  .zoom-stack{display:grid;gap:13px}
+  .mini-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:9px;background:#0B111C;border:1px solid var(--line);border-radius:12px}
+  .mini-grid span{aspect-ratio:1;display:grid;place-items:center;border-radius:5px;background:var(--panel-2);font-family:var(--mono);font-size:.72rem;color:var(--muted)}
+  .filter-score{padding:11px 13px;border-radius:10px;background:rgba(199,237,79,.08);border:1px solid rgba(199,237,79,.28);font-family:var(--mono);color:var(--activate);text-align:center}
+  .filter-score.zero{color:var(--predict);border-color:rgba(255,126,107,.28);background:rgba(255,126,107,.07)}
+
+  .map-pair{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:center}
+  .map-pair .map-arrow{font-size:1.8rem;color:var(--faint)}
+  .map-caption{font-family:var(--mono);font-size:.72rem;color:var(--faint);text-align:center;margin-top:8px}
+  .filter-fan{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
+  .filter-card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:12px;text-align:center}
+  .filter-card .cat-visual{width:88px;margin:0 auto 8px}
+  .filter-card b{font-family:var(--display);font-size:.92rem}
+  .filter-card p{font-family:var(--mono);font-size:.68rem;color:var(--faint);margin-top:4px}
+
+  .feature-ladder{display:flex;align-items:stretch;gap:12px;margin-top:28px;overflow-x:auto;padding-bottom:8px}
+  .feature-step{flex:1 0 170px;background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px;text-align:center;position:relative}
+  .feature-step+.feature-step::before{content:"→";position:absolute;left:-10px;top:47%;color:var(--faint)}
+  .feature-step .cat-visual{width:105px;margin:0 auto 10px}
+  .feature-step h3{font-family:var(--display);font-size:1rem;margin-bottom:4px}
+  .feature-step p{font-size:.86rem;color:var(--muted);line-height:1.4}
+
+  .relu-story,.pool-story{display:grid;grid-template-columns:1fr auto 1fr;gap:18px;align-items:center}
+  .value-map{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:11px;background:#0B111C;border:1px solid var(--line);border-radius:13px}
+  .value-map span{aspect-ratio:1;display:grid;place-items:center;border-radius:6px;font-family:var(--mono);font-size:.78rem;background:var(--panel-2);color:var(--text)}
+  .value-map span.neg{color:var(--predict);background:rgba(255,126,107,.10)}
+  .value-map span.zero{color:var(--activate);background:rgba(199,237,79,.09)}
+  .gate-arrow{text-align:center;color:var(--faint);font-family:var(--mono);font-size:.82rem;line-height:1.5}
+  .gate-arrow .big{display:block;font-size:1.7rem;color:var(--signal)}
+  .pool-2{grid-template-columns:repeat(2,1fr);max-width:155px}
+
+  .score-card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:18px}
+  .score-card .score-head{display:flex;align-items:center;gap:13px;margin-bottom:15px}
+  .score-card .score-head .cat-visual{width:66px}
+  .score-card .score-head h3{font-family:var(--display);font-size:1.2rem}
+  .score-card .score-head p{font-family:var(--mono);font-size:.72rem;color:var(--faint);margin-top:3px}
+  .score-row{display:grid;grid-template-columns:62px 1fr 46px;gap:10px;align-items:center;margin:10px 0;font-size:.92rem}
+  .score-row .bar-bg{height:12px;border-radius:999px;background:var(--ink-2);overflow:hidden}
+  .score-row .bar-fill{height:100%;border-radius:999px;background:var(--line);transform-origin:left;animation:growBar 4.4s ease-out infinite}
+  .score-row.cat .bar-fill{background:var(--signal)}
+  .score-row.cat b{color:var(--signal)}
+  .score-row .pct{font-family:var(--mono);font-size:.78rem;color:var(--muted);text-align:right}
+
+  .full-cat-pipe{display:flex;align-items:stretch;gap:10px;margin-top:27px;overflow-x:auto;padding-bottom:8px}
+  .cat-stage{flex:1 0 145px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center;position:relative}
+  .cat-stage+.cat-stage::before{content:"→";position:absolute;left:-10px;top:46%;color:var(--faint)}
+  .cat-stage .cat-visual{width:86px;margin:0 auto 9px}
+  .cat-stage h3{font-family:var(--display);font-size:.96rem;margin-bottom:4px}
+  .cat-stage p{font-family:var(--mono);font-size:.66rem;color:var(--faint);line-height:1.35}
+  .cat-stage.final{border-color:var(--activate);background:rgba(199,237,79,.055)}
+
+  .dataset-cat-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+  .dataset-class{min-height:88px;background:var(--panel);border:1px solid var(--line);border-radius:12px;display:grid;place-items:center;text-align:center;padding:9px}
+  .dataset-class span{font-size:1.55rem}
+  .dataset-class b{font-family:var(--mono);font-size:.68rem;color:var(--muted);display:block;margin-top:4px}
+  .dataset-class.cat{border-color:var(--signal);background:rgba(52,224,196,.075)}
+  .dataset-class.cat .cat-visual{width:46px}
+  .dataset-class.cat b{color:var(--signal)}
+
+  .output-preview{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:16px;margin-top:20px}
+  .output-preview .cat-visual{width:140px}
+  .output-preview .pred{font-family:var(--display);font-size:1.45rem;margin-bottom:8px}
+  .output-preview .pred b{color:var(--activate)}
+  .output-preview code{color:var(--signal);font-size:.82rem}
+
+  .aug-row{display:flex;align-items:center;gap:14px;margin-top:22px;flex-wrap:wrap}
+  .aug-card{width:112px;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:9px;text-align:center}
+  .aug-card .cat-visual{width:92px;margin:0 auto 7px}
+  .aug-card b{font-family:var(--mono);font-size:.68rem;color:var(--muted)}
+  .aug-card:nth-child(2) .cat-visual{transform:scaleX(-1)}
+  .aug-card:nth-child(3) .cat-visual{transform:rotate(8deg)}
+  .aug-card:nth-child(4) .cat-visual{filter:brightness(.72)}
+
+  .recap-chain{display:flex;gap:10px;align-items:stretch;overflow-x:auto;margin-top:25px;padding-bottom:8px}
+  .recap-node{flex:1 0 145px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center;position:relative}
+  .recap-node+.recap-node::before{content:"→";position:absolute;left:-10px;top:45%;color:var(--faint)}
+  .recap-node .cat-visual{width:75px;margin:0 auto 8px}
+  .recap-node code{display:block;color:var(--signal);font-size:.74rem;margin:6px 0}
+  .recap-node p{font-size:.8rem;color:var(--muted);line-height:1.35}
+
+  @media (max-width:900px){
+    .example-split,.learn-strip{grid-template-columns:1fr 1fr}
+    .pixel-story,.scan-demo,.map-pair,.relu-story,.pool-story{grid-template-columns:1fr}
+    .pixel-story .arrow-big,.scan-arrow,.map-pair .map-arrow{transform:rotate(90deg);text-align:center}
+    .learn-step:nth-child(3)::before{display:none}
+    .output-preview{grid-template-columns:1fr}
+  }
+  @media (max-width:620px){
+    .example-split,.learn-strip{grid-template-columns:1fr}
+    .learn-step+.learn-step::before{content:"↓";left:50%;top:-13px}
+    .dataset-cat-grid{grid-template-columns:repeat(2,1fr)}
+  }
+  .score-card{position:relative;padding-bottom:48px}
+  .score-card .prediction-stamp{right:16px;bottom:12px}
+
+
+  /* ---------- MOBILE ADAPTIVE LAYOUT ---------- */
+  :root{
+    --safe-top:env(safe-area-inset-top,0px);
+    --safe-right:env(safe-area-inset-right,0px);
+    --safe-bottom:env(safe-area-inset-bottom,0px);
+    --safe-left:env(safe-area-inset-left,0px);
+  }
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
+  body{overscroll-behavior:none}
+  .deck,.track,.slide{height:100vh}
+  @supports (height:100dvh){.deck,.track,.slide{height:100dvh}}
+
+  /* Every slide owns its vertical scroll position. This prevents tall teaching
+     slides from being clipped on phones while the deck still moves sideways. */
+  .slide{
+    min-width:0;
+    overflow-x:hidden;
+    overflow-y:auto;
+    overscroll-behavior-y:contain;
+    -webkit-overflow-scrolling:touch;
+    scroll-behavior:smooth;
+  }
+  .slide>.inner,.fig-side,.code-wrap,.nn-shell{min-width:0}
+  .fig-side svg,.nn-shell svg{display:block;max-width:100%;height:auto}
+  .arrows button,.btn,.quiz .opts button{min-height:44px;touch-action:manipulation}
+
+  /* Native horizontal strips stay scrollable without accidentally changing slide. */
+  .route-flow,.feature-ladder,.full-cat-pipe,.recap-chain,.pipe,.aug-row,pre{
+    overscroll-behavior-x:contain;
+    -webkit-overflow-scrolling:touch;
+  }
+  .route-flow,.feature-ladder,.full-cat-pipe,.recap-chain,.pipe,.aug-row{
+    scroll-snap-type:x proximity;
+    scrollbar-width:none;
+    touch-action:pan-x pinch-zoom;
+  }
+  .route-flow::-webkit-scrollbar,.feature-ladder::-webkit-scrollbar,
+  .full-cat-pipe::-webkit-scrollbar,.recap-chain::-webkit-scrollbar,
+  .pipe::-webkit-scrollbar,.aug-row::-webkit-scrollbar{display:none}
+  .route-step,.feature-step,.cat-stage,.recap-node,.stage,.aug-card{scroll-snap-align:start}
+
+  @media (max-width:900px){
+    .slide{
+      display:block;
+      padding-top:calc(76px + var(--safe-top));
+      padding-right:max(20px,calc(14px + var(--safe-right)));
+      padding-bottom:calc(100px + var(--safe-bottom));
+      padding-left:max(20px,calc(14px + var(--safe-left)));
+    }
+    .inner{width:100%;margin:0 auto}
+    .two{grid-template-columns:1fr;gap:24px}
+    .two .fig-side{order:2}
+    .fig-side{width:100%}
+    .quiz-duo{grid-template-columns:1fr}
+    .example-split,.learn-strip{grid-template-columns:1fr 1fr}
+    .pixel-story,.scan-demo,.map-pair,.relu-story,.pool-story{grid-template-columns:1fr}
+    .pixel-story .arrow-big,.scan-arrow,.map-pair .map-arrow{transform:rotate(90deg);text-align:center}
+    .learn-step:nth-child(3)::before{display:none}
+    .output-preview{grid-template-columns:1fr;text-align:center}
+    .output-preview .cat-visual{margin-inline:auto}
+
+    .topbar{
+      padding-top:calc(14px + var(--safe-top));
+      padding-right:max(20px,calc(14px + var(--safe-right)));
+      padding-left:max(20px,calc(14px + var(--safe-left)));
+    }
+    .brand{max-width:72vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .nav{
+      padding-right:max(16px,calc(10px + var(--safe-right)));
+      padding-bottom:calc(14px + var(--safe-bottom));
+      padding-left:max(16px,calc(10px + var(--safe-left)));
+      background:linear-gradient(180deg,rgba(14,20,32,0),rgba(14,20,32,.92) 28%,rgba(14,20,32,.98));
+    }
+    .hint{display:none}
+    .dots{max-width:44vw}
+
+    .route-flow,.feature-ladder,.full-cat-pipe,.recap-chain{padding-bottom:10px}
+    .pipe{flex-wrap:nowrap;justify-content:flex-start}
+    .stage{flex:0 0 132px}
+    .route-step{flex-basis:min(60vw,250px)}
+    .feature-step{flex-basis:min(62vw,260px)}
+    .cat-stage,.recap-node{flex-basis:min(58vw,235px)}
+    .cat-card{width:min(100%,420px);margin-inline:auto}
+    .rgb-cats{justify-content:center;flex-wrap:wrap}
+    .filter-fan{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+
+  @media (max-width:700px){
+    .dots{display:none}
+    .arrows{width:100%}
+    .arrows button{flex:1}
+  }
+
+  @media (max-width:620px){
+    :root{--edge:16px}
+    .slide{
+      padding-top:calc(66px + var(--safe-top));
+      padding-right:max(16px,calc(10px + var(--safe-right)));
+      padding-bottom:calc(82px + var(--safe-bottom));
+      padding-left:max(16px,calc(10px + var(--safe-left)));
+      scrollbar-width:none;
+    }
+    .slide::-webkit-scrollbar{display:none}
+
+    h1{font-size:clamp(2.15rem,11vw,3.15rem);line-height:1.03}
+    h2{font-size:clamp(1.72rem,8.2vw,2.35rem);line-height:1.1}
+    .lede{font-size:1.02rem;line-height:1.5;margin-top:14px}
+    p.body{font-size:1rem;line-height:1.55}
+    .eyebrow{font-size:.68rem;gap:8px;letter-spacing:.12em;margin-bottom:12px;max-width:100%;flex-wrap:wrap}
+    .eyebrow .num{padding:2px 7px}
+    .pill{font-size:.67rem;line-height:1.4;white-space:normal;text-align:center;max-width:100%}
+    .note,.story-bridge{font-size:.94rem;line-height:1.48;margin-top:16px;padding:12px 13px}
+    .case-line{font-size:.67rem;line-height:1.45;flex-wrap:wrap;border-radius:13px;margin-top:16px;padding:8px 10px;max-width:100%}
+
+    .topbar{
+      padding-top:calc(10px + var(--safe-top));
+      padding-right:max(14px,calc(9px + var(--safe-right)));
+      padding-bottom:8px;
+      padding-left:max(14px,calc(9px + var(--safe-left)));
+      background:linear-gradient(180deg,rgba(14,20,32,.98),rgba(14,20,32,.78),rgba(14,20,32,0));
+    }
+    .brand{font-size:.64rem;letter-spacing:.07em;max-width:72vw}
+    .counter{font-size:.72rem;flex:0 0 auto}
+    .nav{
+      gap:8px;
+      padding-top:9px;
+      padding-right:max(12px,calc(8px + var(--safe-right)));
+      padding-bottom:calc(9px + var(--safe-bottom));
+      padding-left:max(12px,calc(8px + var(--safe-left)));
+      border-top:1px solid rgba(42,58,85,.58);
+      background:rgba(14,20,32,.94);
+      -webkit-backdrop-filter:blur(14px);
+      backdrop-filter:blur(14px);
+    }
+    .arrows{gap:8px}
+    .arrows button{min-height:46px;padding:10px 12px;font-size:.78rem;border-radius:11px}
+
+    .two{gap:20px}
+    .example-split,.learn-strip{grid-template-columns:1fr;gap:12px;margin-top:20px}
+    .learn-step+.learn-step::before{content:"↓";left:50%;top:-14px}
+    .learn-step:nth-child(3)::before{display:block}
+    .filter-fan{grid-template-columns:1fr;gap:10px}
+
+    .card,.example-panel,.learn-step,.score-card{padding:16px 14px}
+    .quiz{padding:18px 14px;border-radius:15px;width:100%;max-width:none}
+    .quiz .q{font-size:1.17rem;margin-bottom:15px}
+    .quiz .opts{gap:9px}
+    .quiz .opts button{font-size:.96rem;line-height:1.38;padding:12px 13px;gap:10px}
+    .quiz .opts button .key{padding:2px 7px}
+    .quiz .expl{font-size:.93rem;padding:11px 12px;margin-top:14px}
+    .quiz.done .expl{max-height:40rem}
+
+    .term-kicker{font-size:.68rem;margin-bottom:18px;letter-spacing:.18em}
+    .term-kicker::before,.term-kicker::after{width:22px}
+    .term-word{font-size:clamp(2rem,10.8vw,3.45rem);line-height:1.05;max-width:100%}
+    .term-break{font-size:.78rem;line-height:1.6;margin-top:18px;max-width:36ch}
+    .term-plain{font-size:1.06rem;line-height:1.48;margin-top:15px}
+    .term-zoom{margin-top:22px;font-size:.7rem}
+
+    .cat-card{padding:12px;border-radius:17px}
+    .cat-visual.hero{width:min(280px,82vw)}
+    .cat-visual.med{width:min(220px,72vw)}
+    .cat-visual.sm{width:64px}
+    .question-mark{right:8px;top:8px;width:52px;height:52px;border-radius:14px;font-size:1.55rem}
+    .prediction-stamp{right:8px;bottom:28px;font-size:.76rem;padding:8px 11px}
+    .cat-card .meta{font-size:.66rem;line-height:1.35;align-items:flex-start}
+
+    .route-step{flex-basis:min(76vw,265px);padding:13px 11px}
+    .feature-step{flex-basis:min(78vw,270px)}
+    .cat-stage,.recap-node{flex-basis:min(74vw,255px)}
+    .route-step .cat-visual{width:68px}
+    .full-cat-pipe,.feature-ladder,.route-flow,.recap-chain{margin-top:20px}
+
+    .pixel-story,.scan-demo,.map-pair,.relu-story,.pool-story{gap:12px}
+    .rgb-cats{gap:8px;margin-top:14px}
+    .rgb-cats .cat-visual{width:62px}
+    .rgb-cats span{font-size:.64rem}
+    .value-map{width:min(100%,280px);margin-inline:auto}
+    .pool-2{max-width:160px}
+    .nn-shell{padding:8px;border-radius:14px}
+    .nn-note{font-size:.86rem;align-items:flex-start}
+    .nn-note .cat-visual{width:42px}
+
+    .code-wrap{width:100%;max-width:100%;border-radius:12px}
+    .code-head{padding:9px 12px}
+    .code-head .fname{font-size:.68rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+    pre{padding:13px 14px;font-size:.71rem;line-height:1.55;max-width:100%}
+    .annot{gap:10px;margin-top:15px}
+    .annot .a{grid-template-columns:1fr;gap:5px}
+    .annot .a code{width:max-content;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:.75rem}
+    .annot .a span{font-size:.93rem;line-height:1.42}
+
+    .score-card{padding-bottom:48px}
+    .score-card .score-head{align-items:flex-start}
+    .score-row{grid-template-columns:52px minmax(0,1fr) 40px;gap:8px;font-size:.84rem}
+    .score-row .pct{font-size:.7rem}
+    .output-preview{padding:13px;margin-top:15px;gap:13px}
+    .output-preview .cat-visual{width:118px}
+    .output-preview .pred{font-size:1.2rem}
+    .output-preview code{font-size:.7rem;white-space:normal;overflow-wrap:anywhere}
+
+    .dataset-cat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .dataset-class{min-height:75px;padding:7px}
+    .aug-row{flex-wrap:nowrap;overflow-x:auto;padding-bottom:8px}
+    .aug-card{flex:0 0 104px}
+
+    /* The recap table becomes readable stacked cards instead of a squeezed table. */
+    .maptbl{display:block;margin-top:18px;font-size:.9rem}
+    .maptbl thead{display:none}
+    .maptbl tbody{display:grid;gap:10px}
+    .maptbl tr{display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+    .maptbl td{display:block;width:auto!important;border-top:0;padding:9px 12px}
+    .maptbl td+td{border-top:1px solid var(--line)}
+    .maptbl td:first-child{font-size:1rem}
+    .maptbl td:nth-child(2)::before,.maptbl td:nth-child(3)::before{
+      display:block;font-family:var(--mono);font-size:.6rem;letter-spacing:.12em;color:var(--faint);margin-bottom:4px
+    }
+    .maptbl td:nth-child(2)::before{content:"CODE"}
+    .maptbl td:nth-child(3)::before{content:"PLAIN MEANING"}
+    .maptbl td code{font-size:.76rem;white-space:normal;overflow-wrap:anywhere}
+  }
+
+  @media (max-width:380px){
+    :root{--edge:12px}
+    .slide{
+      padding-right:max(12px,calc(8px + var(--safe-right)));
+      padding-left:max(12px,calc(8px + var(--safe-left)));
+    }
+    h1{font-size:clamp(2rem,10.8vw,2.7rem)}
+    h2{font-size:clamp(1.58rem,8vw,2rem)}
+    .brand{max-width:68vw;font-size:.59rem}
+    .counter{font-size:.67rem}
+    .arrows button{font-size:.72rem;padding-inline:8px}
+    .route-step,.feature-step,.cat-stage,.recap-node{flex-basis:82vw}
+    pre{font-size:.67rem;padding-inline:11px}
+    .score-row{grid-template-columns:47px minmax(0,1fr) 36px;gap:6px}
+  }
+
+  /* Compact landscape mode keeps the two-column teaching relationship visible. */
+  @media (orientation:landscape) and (max-height:620px){
+    .slide{
+      padding-top:calc(54px + var(--safe-top));
+      padding-bottom:calc(68px + var(--safe-bottom));
+    }
+    .topbar{padding-top:calc(8px + var(--safe-top));padding-bottom:5px}
+    .nav{padding-top:7px;padding-bottom:calc(7px + var(--safe-bottom))}
+    .arrows button{min-height:40px;padding-block:7px}
+    h1{font-size:clamp(2rem,5vw,3.25rem)}
+    h2{font-size:clamp(1.55rem,3.8vw,2.35rem)}
+    .lede,p.body{font-size:.94rem;line-height:1.43}
+    .eyebrow{margin-bottom:9px}
+    .note,.story-bridge{margin-top:11px;padding-block:9px;font-size:.88rem}
+    .cat-visual.hero{width:min(235px,45vh,33vw)}
+    .cat-visual.med{width:min(190px,42vh,27vw)}
+    .term-word{font-size:clamp(2rem,7.2vw,4.4rem)}
+    .term-kicker{margin-bottom:12px}
+    .term-break{margin-top:12px}
+    .term-plain{margin-top:10px}
+    .term-zoom{margin-top:12px}
+  }
+
+  @media (orientation:landscape) and (max-height:620px) and (min-width:680px){
+    .two{grid-template-columns:1.05fr .95fr;gap:20px;align-items:center}
+    .two .fig-side{order:initial}
+    .example-split{grid-template-columns:1fr 1fr}
+    .learn-strip{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+    .learn-step+.learn-step::before{content:"→";left:-8px;top:46%}
+    .learn-step:nth-child(3)::before{display:block}
+    .pixel-story,.scan-demo,.map-pair,.relu-story,.pool-story{grid-template-columns:1fr auto 1fr}
+    .pixel-story .arrow-big,.scan-arrow,.map-pair .map-arrow{transform:none}
+    .output-preview{grid-template-columns:120px 1fr;text-align:left}
+    .dataset-cat-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+    .filter-fan{grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
+
+
+  /* ---------- SIMPLE, PRACTICAL CNN TEACHING ---------- */
+  .big-idea{
+    margin-top:20px;padding:16px 18px;border-radius:14px;border:1px solid rgba(52,224,196,.32);
+    background:linear-gradient(135deg,rgba(52,224,196,.10),rgba(138,123,247,.06));
+    font-family:var(--display);font-size:clamp(1.08rem,1.9vw,1.35rem);line-height:1.45;color:var(--text)
+  }
+  .big-idea b{color:var(--signal)}
+  .plain-label{font-family:var(--mono);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+  .lesson-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px}
+  .replay-btn{
+    display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 14px;border-radius:10px;
+    border:1px solid var(--line);background:var(--panel);color:var(--text);font-family:var(--mono);
+    font-size:.78rem;font-weight:600;cursor:pointer;touch-action:manipulation;transition:.2s
+  }
+  .replay-btn:hover{border-color:var(--signal);color:var(--signal);transform:translateY(-1px)}
+  .replay-btn:focus-visible,.patch-choice:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
+  .say-it{font-family:var(--mono);font-size:.76rem;color:var(--muted);line-height:1.45}
+  .say-it b{color:var(--activate)}
+
+  /* 15-second overview */
+  .cnn-preview{display:grid;grid-template-columns:1fr auto 1.35fr auto 1fr;gap:15px;align-items:center;margin-top:28px}
+  .preview-block,.finder-board,.vote-mini{
+    min-height:210px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;
+    display:grid;align-content:center;justify-items:center;text-align:center;position:relative;overflow:hidden
+  }
+  .preview-block .cat-visual{width:min(155px,100%);margin-bottom:12px}
+  .preview-block b,.finder-board h3,.vote-mini h3{font-family:var(--display);font-size:1.05rem}
+  .preview-block p,.finder-board p,.vote-mini p{font-size:.86rem;color:var(--muted);line-height:1.4;margin-top:5px}
+  .preview-arrow{font-size:1.8rem;color:var(--faint);animation:arrowBreathe 2s ease-in-out infinite}
+  @keyframes arrowBreathe{0%,100%{transform:translateX(0);opacity:.55}50%{transform:translateX(5px);opacity:1}}
+  .finder-board{gap:9px;border-color:rgba(52,224,196,.38);background:linear-gradient(145deg,rgba(52,224,196,.08),var(--panel))}
+  .finder-chip{width:100%;padding:9px 11px;border-radius:10px;background:var(--ink-2);border:1px solid var(--line);font-family:var(--mono);font-size:.78rem;color:var(--muted);opacity:.28;transform:translateY(8px)}
+  .lesson-animation.replaying .finder-chip{animation:chipArrive 5.4s ease-in-out infinite;animation-delay:var(--delay,0s)}
+  @keyframes chipArrive{0%,8%{opacity:.25;transform:translateY(8px);border-color:var(--line)}18%,72%{opacity:1;transform:none;border-color:var(--activate);color:var(--text)}88%,100%{opacity:.35;transform:none;border-color:var(--line)}}
+  .vote-mini{border-color:rgba(199,237,79,.32)}
+  .vote-big{font-family:var(--display);font-size:clamp(2rem,4vw,3.2rem);font-weight:700;color:var(--activate);line-height:1;margin:12px 0 7px}
+  .vote-mini .mini-bar{width:100%;height:12px;border-radius:999px;background:var(--ink-2);overflow:hidden}
+  .vote-mini .mini-fill{height:100%;width:92%;border-radius:inherit;background:var(--activate);transform-origin:left;transform:scaleX(0)}
+  .lesson-animation.replaying .vote-mini .mini-fill{animation:miniVote 5.4s ease-out infinite}
+  @keyframes miniVote{0%,52%{transform:scaleX(0)}68%,92%{transform:scaleX(1)}100%{transform:scaleX(0)}}
+
+  /* Neural network as a chain of calculations */
+  .calc-chain{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:14px;align-items:stretch;margin-top:28px}
+  .calc-card{min-height:205px;background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:17px;display:grid;align-content:center;position:relative;overflow:hidden}
+  .calc-card h3{font-family:var(--display);font-size:1.08rem;margin:8px 0 6px}
+  .calc-card p{font-size:.88rem;color:var(--muted);line-height:1.45}
+  .calc-card.learned{border-color:rgba(138,123,247,.45)}
+  .chain-arrow{display:grid;place-items:center;font-size:1.6rem;color:var(--faint)}
+  .number-stream{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+  .number-stream span{font-family:var(--mono);font-size:.72rem;padding:6px 8px;border-radius:8px;background:var(--ink-2);border:1px solid var(--line);color:var(--muted)}
+  .knob-row{display:flex;gap:12px;justify-content:center;margin:14px 0 8px}
+  .knob{width:40px;height:40px;border-radius:50%;border:3px solid var(--struct);position:relative;background:var(--ink-2);animation:turnKnob 5s ease-in-out infinite}
+  .knob::after{content:"";position:absolute;width:3px;height:13px;background:var(--text);left:50%;top:5px;border-radius:3px;transform:translateX(-50%)}
+  .knob:nth-child(2){animation-delay:.35s}.knob:nth-child(3){animation-delay:.7s}
+  @keyframes turnKnob{0%,100%{transform:rotate(-25deg)}50%{transform:rotate(70deg)}}
+  .tiny-score{display:grid;grid-template-columns:44px 1fr 34px;gap:7px;align-items:center;margin:8px 0;font-family:var(--mono);font-size:.72rem}
+  .tiny-score i{height:9px;background:var(--ink-2);border-radius:999px;overflow:hidden;display:block}
+  .tiny-score i::after{content:"";display:block;height:100%;width:var(--w);background:var(--line);border-radius:inherit;transform-origin:left;transform:scaleX(0)}
+  .tiny-score.cat i::after{background:var(--signal)}
+  .lesson-animation.replaying .tiny-score i::after{animation:scoreGrow 4.8s ease-out infinite}
+  @keyframes scoreGrow{0%,42%{transform:scaleX(0)}65%,92%{transform:scaleX(1)}100%{transform:scaleX(0)}}
+
+  /* Dense vs CNN comparison */
+  .compare-cnn{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:26px}
+  .compare-box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;position:relative;overflow:hidden}
+  .compare-box.good{border-color:var(--signal);background:linear-gradient(145deg,rgba(52,224,196,.065),var(--panel))}
+  .compare-box h3{font-family:var(--display);font-size:1.12rem;margin-bottom:7px}
+  .compare-box p{font-size:.92rem;line-height:1.45;color:var(--muted)}
+  .dense-visual{height:190px;margin-top:15px;position:relative;border-radius:14px;background:var(--ink-2);border:1px solid var(--line);overflow:hidden}
+  .dense-visual .cat-visual{position:absolute;left:12px;top:48px;width:86px;z-index:2}
+  .dense-visual svg{position:absolute;inset:0;width:100%;height:100%}
+  .dense-visual circle{fill:var(--panel-2);stroke:var(--struct);stroke-width:2}
+  .cnn-window-demo{height:190px;margin-top:15px;display:grid;grid-template-columns:1fr .7fr;gap:12px;align-items:center}
+  .window-cat{position:relative;width:min(165px,100%);justify-self:center}
+  .window-cat .cat-visual{width:100%}
+  .simple-scan-window{position:absolute;width:35%;height:35%;left:6%;top:4%;border:3px solid var(--activate);border-radius:8px;background:rgba(199,237,79,.10);box-shadow:0 0 0 5px rgba(199,237,79,.075)}
+  .lesson-animation.replaying .simple-scan-window{animation:simpleScan 5.6s steps(1) infinite}
+  @keyframes simpleScan{0%{left:5%;top:4%}20%{left:37%;top:4%}40%{left:57%;top:29%}60%{left:33%;top:45%}80%{left:7%;top:48%}100%{left:5%;top:4%}}
+  .reuse-card{display:grid;gap:8px;text-align:center}
+  .reuse-card .nine{font-family:var(--display);font-size:2.4rem;color:var(--activate);font-weight:700}
+  .reuse-card span{font-family:var(--mono);font-size:.7rem;color:var(--muted);line-height:1.4}
+
+  /* One filter and filter mini-game */
+  .one-filter{display:grid;grid-template-columns:1.08fr .92fr;gap:20px;align-items:center;margin-top:25px}
+  .scan-card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:15px}
+  .scan-card .window-cat{width:min(300px,100%);margin:auto}
+  .filter-question{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px}
+  .filter-question h3{font-family:var(--display);font-size:1.12rem;margin-bottom:12px}
+  .three-actions{display:grid;gap:10px}
+  .action-row{display:grid;grid-template-columns:33px 1fr;gap:10px;align-items:start;color:var(--muted);font-size:.94rem;line-height:1.4}
+  .action-row b{width:30px;height:30px;border-radius:9px;background:rgba(52,224,196,.10);border:1px solid rgba(52,224,196,.28);display:grid;place-items:center;color:var(--signal);font-family:var(--mono)}
+  .scan-status{margin-top:15px;padding:12px;border-radius:11px;background:var(--ink-2);border:1px solid var(--line);font-family:var(--mono);font-size:.78rem;color:var(--muted);min-height:44px}
+  .scan-status::after{content:"background patch → low match";color:var(--predict);font-weight:600}
+  .lesson-animation.replaying .scan-status::after{animation:scanWords 5.6s steps(1) infinite}
+  @keyframes scanWords{0%,19%{content:"background patch → low match 0.4";color:#FF7E6B}20%,39%{content:"ear edge → HIGH match 8.4 ✓";color:#C7ED4F}40%,59%{content:"cheek curve → medium match 3.1";color:#9DABC2}60%,79%{content:"whisker line → HIGH match 7.6 ✓";color:#C7ED4F}80%,100%{content:"dark fur → low match 0.8";color:#FF7E6B}}
+
+  .patch-game{margin-top:24px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+  .patch-game-top{display:grid;grid-template-columns:170px 1fr;gap:20px;align-items:center}
+  .filter-template{text-align:center}
+  .filter-template h3{font-family:var(--display);font-size:1.05rem;margin-bottom:10px}
+  .patch-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;aspect-ratio:1;padding:8px;background:#0B111C;border:1px solid var(--line);border-radius:12px}
+  .patch-grid span{border-radius:5px;background:var(--panel-2);display:grid;place-items:center;font-family:var(--mono);font-size:.78rem;color:var(--muted)}
+  .patch-grid.filter span:nth-child(1),.patch-grid.filter span:nth-child(4),.patch-grid.filter span:nth-child(7){background:rgba(255,126,107,.13);color:var(--predict)}
+  .patch-grid.filter span:nth-child(3),.patch-grid.filter span:nth-child(6),.patch-grid.filter span:nth-child(9){background:rgba(52,224,196,.16);color:var(--signal)}
+  .patch-options{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .patch-choice{background:var(--ink-2);border:1px solid var(--line);border-radius:14px;color:var(--text);padding:10px;cursor:pointer;transition:.2s;text-align:left;min-height:44px}
+  .patch-choice:hover{border-color:var(--signal);transform:translateY(-2px)}
+  .patch-choice b{display:block;font-family:var(--display);font-size:.92rem;margin-top:8px}
+  .patch-choice small{display:block;color:var(--faint);font-family:var(--mono);font-size:.66rem;margin-top:3px}
+  .patch-choice.correct{border-color:var(--activate);background:rgba(199,237,79,.09)}
+  .patch-choice.wrong{border-color:var(--predict);background:rgba(255,126,107,.08);animation:shake .35s}
+  .patch-game.solved .patch-choice:not(.correct){opacity:.42}
+  .patch-grid.flat span{background:#53647d}
+  .patch-grid.texture span:nth-child(odd){background:#263a50}.patch-grid.texture span:nth-child(even){background:#71889d}
+  .patch-grid.edge span:nth-child(1),.patch-grid.edge span:nth-child(4),.patch-grid.edge span:nth-child(7){background:#121A29}
+  .patch-grid.edge span:nth-child(2),.patch-grid.edge span:nth-child(5),.patch-grid.edge span:nth-child(8){background:#6e849f}
+  .patch-grid.edge span:nth-child(3),.patch-grid.edge span:nth-child(6),.patch-grid.edge span:nth-child(9){background:#dbe7f5}
+  .game-feedback{margin-top:13px;min-height:45px;padding:11px 13px;border-radius:10px;background:var(--ink-2);color:var(--muted);font-size:.92rem;line-height:1.45}
+  .game-feedback.good{border-left:3px solid var(--activate)}.game-feedback.bad{border-left:3px solid var(--predict)}
+
+  /* Full scan and heat map */
+  .scan-to-map{display:grid;grid-template-columns:1fr auto 1fr;gap:18px;align-items:center;margin-top:25px}
+  .scan-to-map .window-cat{width:min(310px,100%)}
+  .scan-map-arrow{font-size:1.8rem;color:var(--faint)}
+  .heat-card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;text-align:center}
+  .heat-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;aspect-ratio:1;max-width:275px;margin:auto;padding:10px;background:#0B111C;border-radius:13px;border:1px solid var(--line)}
+  .heat-grid span{border-radius:6px;background:#1d2b40;opacity:.6}
+  .heat-grid span.warm{background:#3a655f}.heat-grid span.hot{background:var(--activate);box-shadow:0 0 18px rgba(199,237,79,.28)}
+  .lesson-animation.replaying .heat-grid span.hot{animation:heatPulse 5.6s ease-in-out infinite;animation-delay:var(--d,0s)}
+  @keyframes heatPulse{0%,18%,100%{transform:scale(.88);opacity:.35}34%,72%{transform:scale(1);opacity:1}}
+  .feature-map-plain{margin-top:11px;color:var(--muted);font-size:.9rem;line-height:1.45}
+  .feature-map-plain b{color:var(--activate)}
+
+  /* Team of filters and layer building */
+  .filter-team{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:25px}
+  .finder-worker{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:14px;text-align:center;position:relative;overflow:hidden}
+  .finder-worker .cat-visual{width:min(145px,90%);margin:auto}
+  .finder-worker h3{font-family:var(--display);font-size:1rem;margin:9px 0 4px}
+  .finder-worker p{font-size:.82rem;line-height:1.4;color:var(--muted)}
+  .finder-result{margin-top:10px;padding:8px;border-radius:9px;background:var(--ink-2);font-family:var(--mono);font-size:.7rem;color:var(--faint)}
+  .lesson-animation.replaying .finder-worker{animation:workerFocus 5.4s steps(1) infinite;animation-delay:var(--delay,0s)}
+  @keyframes workerFocus{0%,18%{border-color:var(--activate);box-shadow:0 0 0 5px rgba(199,237,79,.08);transform:translateY(-3px)}19%,100%{border-color:var(--line);box-shadow:none;transform:none}}
+  .build-simple{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-top:26px}
+  .build-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:13px;text-align:center;position:relative}
+  .build-card+.build-card::before{content:"→";position:absolute;left:-10px;top:45%;color:var(--faint)}
+  .build-card .cat-visual{width:min(125px,90%);margin:auto}
+  .build-card h3{font-family:var(--display);font-size:.98rem;margin:9px 0 4px}
+  .build-card p{font-size:.8rem;color:var(--muted);line-height:1.4}
+  .lesson-animation.replaying .build-card{animation:buildFocus 6.4s steps(1) infinite;animation-delay:var(--delay,0s)}
+  @keyframes buildFocus{0%,17%{border-color:var(--signal);background:rgba(52,224,196,.075);transform:translateY(-3px)}18%,100%{border-color:var(--line);background:var(--panel);transform:none}}
+
+  /* ReLU */
+  .relu-intro{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:24px}
+  .relu-clue{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:17px;text-align:center;position:relative;overflow:hidden}
+  .relu-clue .clue-icon{font-size:2rem;margin-bottom:7px}
+  .relu-clue h3{font-family:var(--display);font-size:1rem}
+  .relu-clue .score-change{font-family:var(--mono);font-size:1.25rem;margin:12px 0 7px;color:var(--activate);font-weight:700}
+  .relu-clue p{font-size:.84rem;line-height:1.4;color:var(--muted)}
+  .relu-clue.neg{border-color:rgba(255,126,107,.35)}
+  .relu-clue.neg .score-change{color:var(--predict);position:relative;min-height:1.5em}
+  .relu-clue.neg .score-change span{position:absolute;inset:0;display:block}
+  .relu-clue.neg .new-score{opacity:0;color:var(--activate)}
+  .lesson-animation.replaying .relu-clue.neg .old-score{animation:oldScore 4.8s ease-in-out infinite}
+  .lesson-animation.replaying .relu-clue.neg .new-score{animation:newScore 4.8s ease-in-out infinite}
+  @keyframes oldScore{0%,32%{opacity:1}48%,85%{opacity:0}100%{opacity:1}}
+  @keyframes newScore{0%,35%{opacity:0}50%,85%{opacity:1}100%{opacity:0}}
+  .relu-map-demo{display:grid;grid-template-columns:1fr auto 1fr;gap:18px;align-items:center;margin-top:25px}
+  .relu-map-card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:14px;text-align:center}
+  .relu-map-card .cat-visual{width:min(235px,100%);margin:auto}
+  .map-values{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:10px;font-family:var(--mono);font-size:.7rem}
+  .map-values span{padding:5px 7px;border-radius:7px;background:var(--ink-2);border:1px solid var(--line)}
+  .map-values .neg{color:var(--predict)}.map-values .zero{color:var(--activate)}
+  .relu-gate{font-family:var(--mono);font-size:.76rem;color:var(--muted);text-align:center}
+  .relu-gate strong{display:block;font-size:1.9rem;color:var(--signal);margin-bottom:5px}
+
+  /* Pooling */
+  .pool-intro{display:grid;grid-template-columns:1fr auto .65fr;gap:18px;align-items:center;margin-top:25px}
+  .pool-block{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;max-width:250px;aspect-ratio:1;padding:13px;background:#0B111C;border:1px solid var(--line);border-radius:16px;margin:auto}
+  .pool-block span{display:grid;place-items:center;border-radius:9px;background:var(--panel-2);font-family:var(--mono);font-size:clamp(1.1rem,3vw,1.7rem);color:var(--muted)}
+  .pool-block span.winner{background:rgba(199,237,79,.16);border:2px solid var(--activate);color:var(--activate)}
+  .lesson-animation.replaying .pool-block span.winner{animation:winnerPulse 3.8s ease-in-out infinite}
+  @keyframes winnerPulse{0%,100%{transform:scale(1);box-shadow:none}45%{transform:scale(1.08);box-shadow:0 0 0 8px rgba(199,237,79,.09)}}
+  .pool-arrow{font-size:1.8rem;color:var(--faint);text-align:center}
+  .pool-result{width:min(150px,100%);aspect-ratio:1;border-radius:20px;background:rgba(199,237,79,.11);border:2px solid var(--activate);display:grid;place-items:center;margin:auto;font-family:var(--display);font-size:clamp(2.4rem,6vw,4rem);font-weight:700;color:var(--activate)}
+  .shift-demo{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:25px}
+  .shift-card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:15px;text-align:center}
+  .shift-scene{height:205px;position:relative;overflow:hidden;background:var(--ink-2);border:1px solid var(--line);border-radius:14px;display:grid;place-items:center}
+  .shift-scene .cat-visual{width:165px;transition:transform .4s}
+  .shift-card.second .cat-visual{transform:translateX(13px)}
+  .shift-box{position:absolute;width:76px;height:76px;border:3px solid var(--activate);border-radius:11px;left:50%;top:18%;transform:translateX(-50%);background:rgba(199,237,79,.08)}
+  .shift-output{margin-top:11px;font-family:var(--mono);font-size:.78rem;color:var(--activate)}
+  .lesson-animation.replaying .shift-card.first .cat-visual{animation:catNudgeA 4.6s ease-in-out infinite}
+  .lesson-animation.replaying .shift-card.second .cat-visual{animation:catNudgeB 4.6s ease-in-out infinite}
+  @keyframes catNudgeA{0%,100%{transform:translateX(-7px)}50%{transform:translateX(2px)}}
+  @keyframes catNudgeB{0%,100%{transform:translateX(8px)}50%{transform:translateX(16px)}}
+
+  /* Softmax vote */
+  .vote-board{display:grid;grid-template-columns:.9fr 1.1fr;gap:20px;align-items:center;margin-top:25px}
+  .vote-cat{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:15px;text-align:center}
+  .vote-cat .cat-visual{width:min(245px,100%);margin:auto}
+  .clue-list{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:11px}
+  .clue-list span{font-family:var(--mono);font-size:.68rem;padding:6px 8px;border-radius:999px;background:rgba(52,224,196,.08);border:1px solid rgba(52,224,196,.24);color:var(--signal)}
+  .token-panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+  .token-panel h3{font-family:var(--display);font-size:1.08rem;margin-bottom:12px}
+  .vote-tokens{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:12px auto 16px;max-width:280px}
+  .vote-token{aspect-ratio:1;border-radius:50%;background:var(--line);transform:scale(.2);opacity:.15}
+  .vote-token.cat{background:var(--signal)}.vote-token.dog{background:var(--predict)}.vote-token.other{background:var(--struct)}
+  .lesson-animation.replaying .vote-token{animation:tokenPop 5s ease-out infinite;animation-delay:calc(var(--i,0) * .06s)}
+  @keyframes tokenPop{0%,8%{transform:scale(.2);opacity:.15}24%,88%{transform:scale(1);opacity:1}100%{transform:scale(.2);opacity:.15}}
+  .vote-legend{display:flex;gap:13px;flex-wrap:wrap;font-family:var(--mono);font-size:.72rem;color:var(--muted)}
+  .vote-legend b{color:var(--text)}
+
+  /* Whole pipeline */
+  .simple-pipeline{display:grid;grid-template-columns:repeat(5,1fr);gap:11px;margin-top:25px}
+  .simple-stage{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center;position:relative;min-width:0}
+  .simple-stage+.simple-stage::before{content:"→";position:absolute;left:-10px;top:43%;color:var(--faint)}
+  .simple-stage .cat-visual{width:min(105px,90%);margin:auto}
+  .simple-stage .stage-icon{font-size:2.2rem;min-height:82px;display:grid;place-items:center}
+  .simple-stage h3{font-family:var(--display);font-size:.94rem;margin:8px 0 4px}
+  .simple-stage p{font-size:.74rem;line-height:1.4;color:var(--muted)}
+  .simple-stage .tech{display:block;font-family:var(--mono);font-size:.62rem;color:var(--signal);margin-top:7px}
+  .lesson-animation.replaying .simple-stage{animation:pipelineFocus 7.6s steps(1) infinite;animation-delay:var(--delay,0s)}
+  @keyframes pipelineFocus{0%,14%{border-color:var(--activate);background:rgba(199,237,79,.07);transform:translateY(-4px);box-shadow:0 0 0 5px rgba(199,237,79,.06)}15%,100%{border-color:var(--line);background:var(--panel);transform:none;box-shadow:none}}
+
+  .slide:not(.is-active) .lesson-animation,
+  .slide:not(.is-active) .lesson-animation *,
+  .slide:not(.is-active) .lesson-animation *::before,
+  .slide:not(.is-active) .lesson-animation *::after{animation-play-state:paused!important}
+
+  @media (min-width:901px) and (max-height:950px){
+    .simple-slide{padding-top:64px;padding-bottom:76px}
+    .simple-slide .eyebrow{margin-bottom:11px}
+    .simple-slide h2{font-size:clamp(1.85rem,3.5vw,2.82rem);line-height:1.06}
+    .simple-slide p.body{font-size:1.08rem;line-height:1.46;max-width:68ch}
+    .simple-slide .cnn-preview,.simple-slide .calc-chain,.simple-slide .compare-cnn,
+    .simple-slide .one-filter,.simple-slide .scan-to-map,.simple-slide .filter-team,
+    .simple-slide .build-simple,.simple-slide .relu-intro,.simple-slide .relu-map-demo,
+    .simple-slide .pool-intro,.simple-slide .shift-demo,.simple-slide .vote-board,
+    .simple-slide .simple-pipeline{margin-top:17px}
+    .simple-slide .big-idea{margin-top:13px;padding:11px 14px;font-size:1.02rem}
+    .simple-slide .lesson-tools{margin-top:9px}
+    .simple-slide .note,.simple-slide .story-bridge{margin-top:13px;padding:10px 13px;font-size:.93rem;line-height:1.42}
+    .simple-slide .preview-block,.simple-slide .finder-board,.simple-slide .vote-mini{min-height:195px;padding:13px}
+    .simple-slide .cnn-preview{gap:11px}
+    .simple-slide .calc-card{min-height:183px;padding:14px}
+    .simple-slide .compare-box{padding:14px}.simple-slide .dense-visual,.simple-slide .cnn-window-demo{height:170px;margin-top:10px}
+    .simple-slide .scan-card .window-cat{width:235px}.simple-slide .one-filter{gap:14px}.simple-slide .scan-card,.simple-slide .filter-question{padding:13px}
+    .simple-slide .patch-game{margin-top:16px;padding:13px}.simple-slide .patch-game-top{grid-template-columns:135px 1fr;gap:14px}.simple-slide .patch-options{gap:9px}.simple-slide .patch-choice{padding:8px}
+    .simple-slide .game-feedback{margin-top:9px;padding:9px 11px;min-height:38px}
+    .simple-slide .scan-to-map .window-cat{width:235px}.simple-slide .heat-grid{max-width:225px}.simple-slide .heat-card{padding:12px}
+    .simple-slide .finder-worker{padding:11px}.simple-slide .finder-worker .cat-visual{width:125px}
+    .simple-slide .build-card{padding:10px}.simple-slide .build-card .cat-visual{width:108px}
+    .simple-slide .relu-clue{padding:13px}.simple-slide .relu-map-card{padding:10px}.simple-slide .relu-map-card .cat-visual{width:190px}
+    .simple-slide .pool-block{max-width:205px}.simple-slide .pool-result{width:125px}
+    .simple-slide .shift-scene{height:166px}.simple-slide .shift-scene .cat-visual{width:140px}.simple-slide .shift-card{padding:11px}
+    .simple-slide .vote-cat .cat-visual{width:180px}.simple-slide .vote-cat,.simple-slide .token-panel{padding:13px}.simple-slide .vote-tokens{max-width:225px;gap:5px}
+    .simple-slide .simple-stage{padding:9px}.simple-slide .simple-stage .cat-visual{width:88px}
+  }
+
+  @media (max-width:900px){
+    .cnn-preview,.calc-chain{grid-template-columns:1fr}
+    .preview-arrow,.chain-arrow,.scan-map-arrow,.pool-arrow{transform:rotate(90deg);text-align:center}
+    .preview-block,.finder-board,.vote-mini,.calc-card{min-height:0}
+    .compare-cnn,.one-filter,.patch-game-top,.vote-board{grid-template-columns:1fr}
+    .scan-to-map,.relu-map-demo,.pool-intro{grid-template-columns:1fr}
+    .filter-team{grid-template-columns:1fr 1fr}
+    .build-simple,.simple-pipeline{display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:9px;overscroll-behavior-x:contain}
+    .build-card,.simple-stage{flex:0 0 min(62vw,245px);scroll-snap-align:start}
+    .build-card+.build-card::before,.simple-stage+.simple-stage::before{left:-10px}
+    .relu-intro{grid-template-columns:1fr}
+    .pool-intro .pool-block{width:min(250px,72vw)}
+  }
+  @media (max-width:620px){
+    .big-idea{font-size:1rem;padding:13px 14px;margin-top:15px}
+    .lesson-tools{margin-top:12px}.replay-btn{width:100%;justify-content:center}
+    .finder-board,.preview-block,.vote-mini,.calc-card,.compare-box,.filter-question,.scan-card,.patch-game,.heat-card,.finder-worker,.build-card,.relu-clue,.relu-map-card,.shift-card,.vote-cat,.token-panel,.simple-stage{padding:13px}
+    .cnn-window-demo{grid-template-columns:1fr;height:auto}.reuse-card{padding-bottom:8px}
+    .patch-options{grid-template-columns:1fr}.patch-choice{display:grid;grid-template-columns:86px 1fr;gap:11px;align-items:center}.patch-choice .patch-grid{width:86px}
+    .filter-team{grid-template-columns:1fr}
+    .build-card,.simple-stage{flex-basis:min(76vw,260px)}
+    .scan-to-map .window-cat{width:min(260px,82vw)}
+    .heat-grid{max-width:245px}
+    .shift-demo{grid-template-columns:1fr}.shift-scene{height:185px}
+    .vote-tokens{gap:5px}.vote-legend{font-size:.66rem}
+    .simple-stage .cat-visual{width:92px}
+  }
+  @media (max-width:380px){
+    .patch-choice{grid-template-columns:74px 1fr}.patch-choice .patch-grid{width:74px}
+    .vote-tokens{grid-template-columns:repeat(5,1fr)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .finder-chip,.vote-mini .mini-fill,.tiny-score i::after,.simple-scan-window,.scan-status::after,.heat-grid span.hot,
+    .finder-worker,.build-card,.relu-clue .old-score,.relu-clue .new-score,.pool-block span.winner,.shift-card .cat-visual,
+    .vote-token,.simple-stage,.preview-arrow,.knob{animation:none!important;transform:none!important;opacity:1!important}
+    .relu-clue.neg .old-score{display:none}.relu-clue.neg .new-score{opacity:1!important}
+  }
+
+</style>
+</head>
+<body>
+
+<div class="progress" id="progress"></div>
+<div class="topbar">
+  <div class="brand"><b>AI Applications</b> · EC53302FP</div>
+  <div class="counter"><b id="cur">01</b> / <span id="tot">--</span></div>
+</div>
+
+<div class="deck">
+  <div class="track" id="track">
+
+    <!-- 01 · TITLE -->
+    <section class="slide">
+      <div class="inner two">
+        <div>
+          <div class="pill" style="margin-bottom:24px">One image · one continuous story</div>
+          <h1>How a machine learns<br>to recognise <span class="accent">this cat.</span></h1>
+          <p class="lede">We will watch the same cat photo move through five simple jobs: read pixels, search small patches, keep clues, shrink clues, and vote.</p>
+          <div class="case-line"><span>CASE STUDY</span><b>cat_07.jpg</b><span>· target label: CAT</span></div>
+        </div>
+        <div class="fig-side" style="display:grid;place-items:center">
+          <div class="cat-card">
+            <div class="cat-visual hero" data-mode="photo" aria-label="Stylised cat photograph"></div>
+            <div class="question-mark">?</div>
+            <div class="meta"><span>32 × 32 RGB</span><b>What will the model say?</b></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 · ROADMAP -->
+    <section class="slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">00</span><span class="sec">Follow the cat</span></div>
+        <h2>One photo, five simple jobs</h2>
+        <p class="body" style="margin-top:16px;color:var(--muted)">Start with the plain-language job. Learn the technical name only after the cat example makes sense.</p>
+        <div class="route-flow">
+          <div class="route-step"><div class="cat-visual" data-mode="photo"></div><h3>Image</h3><p>What enters the model?</p></div>
+          <div class="route-step"><div class="cat-visual" data-mode="pixels"></div><h3>Pixels</h3><p>How is the cat represented?</p></div>
+          <div class="route-step"><div class="cat-visual" data-mode="edge"></div><h3>Search</h3><p>scan small patches · convolution</p></div>
+          <div class="route-step"><div class="cat-visual" data-mode="relu"></div><h3>Keep</h3><p>positive clues stay · ReLU</p></div>
+          <div class="route-step"><div class="cat-visual" data-mode="pool"></div><h3>Shrink</h3><p>keep strongest nearby · pooling</p></div>
+          <div class="route-step"><div class="cat-visual" data-mode="prediction"></div><h3>Vote</h3><p>largest percentage wins · softmax</p></div>
+        </div>
+        <div class="note"><b>Teaching anchor →</b> ask one question on every slide: “What job is the computer doing to this cat image right now?”</div>
+      </div>
+    </section>
+
+    <!-- 03 · THE TASK -->
+    <section class="slide">
+      <div class="inner two">
+        <div>
+          <div class="eyebrow"><span class="num">01</span><span class="sec">What is the AI task?</span></div>
+          <h2>Turn one image into<br>one useful <span class="accent">label.</span></h2>
+          <p class="body" style="margin-top:18px;color:var(--muted)">The model receives the cat photo and must choose the most likely category. This is called <strong style="color:var(--text)">image classification</strong>.</p>
+          <p class="body" style="margin-top:14px">It does not “see a cat” the way we do. It produces a score for every possible label, then picks the largest.</p>
+          <div class="story-bridge"><span class="arrow">NEXT →</span><b>Could we simply write rules</b> such as “pointed ears + whiskers = cat”?</div>
+        </div>
+        <div class="fig-side">
+          <div class="cat-card">
+            <div class="cat-visual med" data-mode="photo"></div>
+            <div class="label-choices">
+              <div class="label-choice active"><b>CAT</b><span>best match</span><span class="pct">?</span></div>
+              <div class="label-choice"><b>DOG</b><span>possible class</span><span class="pct">?</span></div>
+              <div class="label-choice"><b>SHIP</b><span>possible class</span><span class="pct">?</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 · RULES VS DATA -->
+    <section class="slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">02</span><span class="sec">Rules versus examples</span></div>
+        <h2>Why not hand-code “cat rules”?</h2>
+        <div class="example-split">
+          <div class="example-panel">
+            <span class="big" style="font-size:2.2rem">📏</span>
+            <h3 style="font-family:var(--display);margin-top:8px">Rule-based attempt</h3>
+            <div class="rule-list">
+              <div class="rule-item">IF two pointed ears → maybe cat</div>
+              <div class="rule-item">IF whiskers → maybe cat</div>
+              <div class="rule-item fail">IF orange fur → cat</div>
+              <div class="rule-item fail">IF face is centred → cat</div>
+            </div>
+            <p style="margin-top:15px;color:var(--muted);line-height:1.5">A black cat, side view, low light, or cropped photo breaks the rules.</p>
+          </div>
+          <div class="example-panel good">
+            <span class="big" style="font-size:2.2rem">🎓</span>
+            <h3 class="accent" style="font-family:var(--display);margin-top:8px">Learning from examples</h3>
+            <p style="margin-top:12px;color:var(--muted);line-height:1.5">Show many labelled examples of cats and non-cats. The network discovers the useful patterns by adjusting its own weights.</p>
+            <div class="aug-mini">
+              <div class="cat-visual" data-mode="photo"></div>
+              <div class="cat-visual tilt" data-mode="photo"></div>
+              <div class="cat-visual flipx" data-mode="photo"></div>
+              <div class="cat-visual crop" data-mode="photo"></div>
+            </div>
+          </div>
+        </div>
+        <div class="story-bridge"><span class="arrow">NEXT →</span>Examples alone are not enough. The model needs a repeated cycle of <b>guessing, checking, and adjusting.</b></div>
+      </div>
+    </section>
+
+    <!-- 05 · QUIZ 1 -->
+    <section class="slide">
+      <div class="inner" style="display:grid;place-items:center">
+        <div>
+          <div class="eyebrow quiz-eb"><span class="num">🤔</span><span class="sec">Quick check 1</span></div>
+          <div class="quiz" data-answer="1">
+            <p class="q">Which training set would best teach a model to recognise our cat in new photos?</p>
+            <div class="opts">
+              <button><span class="key">A</span>One perfect cat photo copied 1,000 times</button>
+              <button><span class="key">B</span>Many varied cat and non-cat photos with correct labels</button>
+              <button><span class="key">C</span>A written list of cat facts with no images</button>
+            </div>
+            <p class="expl"><b>B!</b> Variation teaches the model the general idea of “cat” rather than one exact pose, colour, or background.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 · LEARNING LOOP -->
+    <section class="slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">02</span><span class="sec">How the model learns</span></div>
+        <h2>Show → guess → compare → adjust</h2>
+        <p class="body" style="margin-top:14px;color:var(--muted)">Follow one training pass for the same cat photo:</p>
+        <div class="learn-strip">
+          <div class="learn-step"><div class="cat-visual" data-mode="photo"></div><h3>1 · Show</h3><p>Input photo plus correct label: <strong>CAT</strong>.</p></div>
+          <div class="learn-step wrong"><span class="icon">🎯</span><h3>2 · Guess</h3><p>Early model says: <span class="accent-3">DOG 41%</span>, CAT 35%.</p></div>
+          <div class="learn-step correct"><span class="icon">✅</span><h3>3 · Compare</h3><p>Correct answer is CAT. Measure how wrong the guess was.</p></div>
+          <div class="learn-step"><span class="icon">🔧</span><h3>4 · Adjust</h3><p>Nudge the weights so CAT becomes slightly more likely next time.</p></div>
+        </div>
+        <div class="loop-repeat"><span class="spin">🔁</span> repeat across thousands of labelled images and many epochs</div>
+        <div class="story-bridge"><span class="arrow">NEXT →</span>The network is learning—but <b>what actually enters it?</b> Not ears or whiskers. Only numbers.</div>
+      </div>
+    </section>
+
+    <!-- 07 · PIXELS -->
+    <section class="slide">
+      <div class="inner two">
+        <div>
+          <div class="eyebrow"><span class="num">03</span><span class="sec">How the cat enters the model</span></div>
+          <h2>The cat photo becomes<br>a grid of numbers.</h2>
+          <p class="body" style="margin-top:18px;color:var(--muted)">Each pixel stores red, green, and blue brightness values. A 32×32 colour image therefore contains:</p>
+          <p style="font-family:var(--mono);font-size:clamp(1.25rem,2.4vw,1.8rem);margin-top:16px"><span class="accent">32 × 32 × 3</span> = <strong>3,072 numbers</strong></p>
+          <div class="rgb-cats">
+            <span><div class="cat-visual" data-mode="red"></div>Red channel</span>
+            <span><div class="cat-visual" data-mode="green"></div>Green channel</span>
+            <span><div class="cat-visual" data-mode="blue"></div>Blue channel</span>
+          </div>
+          <div class="story-bridge"><span class="arrow">NEXT →</span>Now we have 3,072 numbers. We need a system that can <b>combine them into useful evidence.</b></div>
+        </div>
+        <div class="fig-side pixel-story">
+          <div><div class="cat-visual med" data-mode="photo"></div><div class="map-caption">what we see</div></div>
+          <div class="arrow-big">→</div>
+          <div><div class="cat-visual med" data-mode="pixels"></div><div class="map-caption">what the network receives</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 08 · QUIZ 2 -->
+    <section class="slide">
+      <div class="inner" style="display:grid;place-items:center">
+        <div>
+          <div class="eyebrow quiz-eb"><span class="num">🤔</span><span class="sec">Quick check 2</span></div>
+          <div class="quiz" data-answer="2">
+            <p class="q">Why does a 32×32 colour cat image contain 3,072 input numbers?</p>
+            <div class="opts">
+              <button><span class="key">A</span>Because every cat has 3,072 features</button>
+              <button><span class="key">B</span>Because the image has 3,072 labels</button>
+              <button><span class="key">C</span>32 × 32 pixels × 3 colour channels</button>
+            </div>
+            <p class="expl"><b>C!</b> Every pixel carries three channel values: red, green, and blue.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 09 · CNN OVERVIEW -->
+    <section class="slide simple-slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">04</span><span class="sec">See the whole idea first</span></div>
+        <h2>A CNN is a team of<br><span class="accent">tiny pattern finders.</span></h2>
+        <p class="body" style="margin-top:16px;color:var(--muted)">Each finder slides across the cat photo looking for one small clue—an edge, a curve, or a whisker-like line. Later layers combine the clues and vote for a label.</p>
+        <div class="cnn-preview lesson-animation replaying">
+          <div class="preview-block"><div class="cat-visual" data-mode="photo"></div><b>Cat photo</b><p>The model starts with pixels.</p></div>
+          <div class="preview-arrow">→</div>
+          <div class="finder-board"><h3>Pattern finders scan</h3><div class="finder-chip" style="--delay:.15s">pointed edge found ✓</div><div class="finder-chip" style="--delay:.75s">curved eye found ✓</div><div class="finder-chip" style="--delay:1.35s">whisker lines found ✓</div><p>Small clues become stronger evidence.</p></div>
+          <div class="preview-arrow">→</div>
+          <div class="vote-mini"><h3>Labels get scores</h3><div class="vote-big">CAT</div><div class="mini-bar"><div class="mini-fill"></div></div><p>CAT receives the largest score.</p></div>
+        </div>
+        <div class="big-idea"><b>Say it simply:</b> a CNN scans small parts of an image, keeps useful clues, and combines them to choose a label.</div>
+        <div class="lesson-tools"><button class="replay-btn" type="button">↻ Replay animation</button><span class="say-it"><b>No formula yet.</b> First understand the job.</span></div>
+      </div>
+    </section>
+
+    <!-- 10 · NEURAL NETWORK -->
+    <section class="slide simple-slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">04</span><span class="sec">What “neural network” means</span></div>
+        <h2>Lots of tiny calculations,<br>arranged in a chain.</h2>
+        <p class="body" style="margin-top:16px;color:var(--muted)">One <strong style="color:var(--text)">neuron</strong> is just a small calculation: receive numbers, change their importance, add them, and send one new number forward. Many neurons in layers form a neural network.</p>
+        <div class="calc-chain lesson-animation replaying">
+          <div class="calc-card"><div class="plain-label">numbers in</div><h3>Pixel values</h3><p>The cat is represented by brightness numbers.</p><div class="number-stream"><span>0.18</span><span>0.74</span><span>0.91</span><span>0.32</span><span>…</span></div></div>
+          <div class="chain-arrow">→</div>
+          <div class="calc-card learned"><div class="plain-label">tiny calculations</div><h3>Learned settings</h3><p>The network turns internal “importance knobs” while practising.</p><div class="knob-row"><i class="knob"></i><i class="knob"></i><i class="knob"></i></div></div>
+          <div class="chain-arrow">→</div>
+          <div class="calc-card"><div class="plain-label">scores out</div><h3>Possible labels</h3><div class="tiny-score cat"><b>CAT</b><i style="--w:92%"></i><span>92</span></div><div class="tiny-score"><b>DOG</b><i style="--w:5%"></i><span>5</span></div><div class="tiny-score"><b>SHIP</b><i style="--w:1%"></i><span>1</span></div></div>
+        </div>
+        <div class="note"><b>Weights = learned settings.</b> They are not cat rules typed by a person. Training adjusts them little by little.</div>
+        <div class="story-bridge"><span class="arrow">NEXT →</span>For pictures, an ordinary network has a problem: it tries to connect <b>everything to everything.</b></div>
+      </div>
+    </section>
+
+    <!-- 11 · WHY CNN -->
+    <section class="slide simple-slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">04</span><span class="sec">Why pictures need a CNN</span></div>
+        <h2>A cat’s ear is a small,<br>local pattern.</h2>
+        <p class="body" style="margin-top:16px;color:var(--muted)">Nearby pixels form useful shapes. A CNN respects that fact by checking a small patch at a time.</p>
+        <div class="compare-cnn">
+          <div class="compare-box">
+            <h3>Ordinary dense network 😵</h3><p>Every pixel connects to many neurons at once. The wiring grows quickly, and the same ear pattern may need to be learned again in every position.</p>
+            <div class="dense-visual">
+              <div class="cat-visual" data-mode="pixels"></div>
+              <svg viewBox="0 0 340 190" aria-hidden="true">
+                <g stroke="#2A3A55" stroke-width="1" opacity=".75" class="flow">
+                  <line x1="92" y1="63" x2="276" y2="38"/><line x1="92" y1="63" x2="276" y2="75"/><line x1="92" y1="63" x2="276" y2="112"/><line x1="92" y1="63" x2="276" y2="149"/>
+                  <line x1="92" y1="83" x2="276" y2="38"/><line x1="92" y1="83" x2="276" y2="75"/><line x1="92" y1="83" x2="276" y2="112"/><line x1="92" y1="83" x2="276" y2="149"/>
+                  <line x1="92" y1="103" x2="276" y2="38"/><line x1="92" y1="103" x2="276" y2="75"/><line x1="92" y1="103" x2="276" y2="112"/><line x1="92" y1="103" x2="276" y2="149"/>
+                  <line x1="92" y1="123" x2="276" y2="38"/><line x1="92" y1="123" x2="276" y2="75"/><line x1="92" y1="123" x2="276" y2="112"/><line x1="92" y1="123" x2="276" y2="149"/>
+                </g>
+                <circle cx="286" cy="38" r="11"/><circle cx="286" cy="75" r="11"/><circle cx="286" cy="112" r="11"/><circle cx="286" cy="149" r="11"/>
+              </svg>
+            </div>
+          </div>
+          <div class="compare-box good">
+            <h3>CNN: one small window 🔍</h3><p>A tiny finder checks nine nearby pixels, then reuses the same learned settings as it moves across the whole cat.</p>
+            <div class="cnn-window-demo lesson-animation replaying">
+              <div class="window-cat"><div class="cat-visual" data-mode="photo"></div><div class="simple-scan-window"></div></div>
+              <div class="reuse-card"><div class="nine">3×3</div><span>9 nearby pixels<br>same finder reused everywhere</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="big-idea"><b>The advantage:</b> the same small finder can spot an ear edge near the top, left, or right of a photo.</div>
+      </div>
+    </section>
+
+    <!-- 12 · CONVOLUTION -->
+    <section class="slide simple-slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">05</span><span class="sec">Convolution, without the scary wording</span></div>
+        <h2>Move a tiny magnifying glass<br>across the cat.</h2>
+        <p class="body" style="margin-top:16px;color:var(--muted)"><strong style="color:var(--text)">Convolution</strong> is the repeated sliding check. At every stop, the finder asks whether the small patch matches its learned pattern.</p>
+        <div class="one-filter lesson-animation replaying">
+          <div class="scan-card"><div class="window-cat"><div class="cat-visual" data-mode="photo"></div><div class="simple-scan-window"></div></div><div class="scan-status">Current check: </div></div>
+          <div class="filter-question">
+            <h3>At every position, do three things:</h3>
+            <div class="three-actions"><div class="action-row"><b>1</b><span>Look at one small <strong>3×3 patch</strong>.</span></div><div class="action-row"><b>2</b><span>Compare it with one learned pattern—for example, a dark-to-light edge.</span></div><div class="action-row"><b>3</b><span>Write a <strong>match score</strong>: high means “found it here.”</span></div></div>
+          </div>
+        </div>
+        <div class="big-idea"><b>Convolution = sliding pattern check.</b> That is the core idea of a CNN.</div>
+        <div class="lesson-tools"><button class="replay-btn" type="button">↻ Replay scan</button><span class="say-it">Watch the yellow window visit different parts of the same cat.</span></div>
+      </div>
+    </section>
+
+    <!-- 13 · FILTER GAME -->
+    <section class="slide simple-slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">05</span><span class="sec">Practical example · be the filter</span></div>
+        <h2>Which patch should receive<br>the highest edge score?</h2>
+        <p class="body" style="margin-top:15px;color:var(--muted)">This finder prefers <strong style="color:var(--text)">dark on the left and bright on the right</strong>. Tap the patch that matches it best.</p>
+        <div class="patch-game" data-correct="2">
+          <div class="patch-game-top">
+            <div class="filter-template"><h3>Learned edge finder</h3><div class="patch-grid filter" aria-label="Three by three edge filter"><span>−1</span><span>0</span><span>+1</span><span>−1</span><span>0</span><span>+1</span><span>−1</span><span>0</span><span>+1</span></div></div>
+            <div class="patch-options">
+              <button class="patch-choice" type="button"><div class="patch-grid flat"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div><b>Flat background</b><small>almost the same brightness</small></div></button>
+              <button class="patch-choice" type="button"><div class="patch-grid texture"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div><b>Mixed fur texture</b><small>changes in many directions</small></div></button>
+              <button class="patch-choice" type="button"><div class="patch-grid edge"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div><b>Strong left-to-right edge</b><small>best match for this finder</small></div></button>
+            </div>
+          </div>
+          <div class="game-feedback" aria-live="polite">Choose a patch. The filter will return a number, not the word “ear.”</div>
+        </div>
+        <div class="note"><b>Important:</b> a filter does not understand “cat ear.” It only recognises a small number pattern. Later layers combine many small patterns into an ear.</div>
+        <div class="story-bridge"><span class="arrow">NEXT →</span>Now reuse the same finder at <b>every position</b> and record all its scores.</div>
+      </div>
+    </section>
+
+    <!-- 14 · FEATURE MAP -->
+    <section class="slide simple-slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">05</span><span class="sec">One finder scans the whole cat</span></div>
+        <h2>The answer sheet is called<br>a <span class="accent">feature map.</span></h2>
+        <p class="body" style="margin-top:15px;color:var(--muted)">Every window position produces one match score. Put the scores back into a grid: bright cells show where that pattern was found.</p>
+        <div class="scan-to-map lesson-animation replaying">
+          <div><div class="window-cat"><div class="cat-visual" data-mode="photo"></div><div class="simple-scan-window"></div></div><div class="scan-status">Current check: </div></div>
+          <div class="scan-map-arrow">→</div>
+          <div class="heat-card"><div class="heat-grid" aria-label="Feature map with bright responses around cat edges">
+            <span></span><span class="hot" style="--d:.2s"></span><span></span><span class="hot" style="--d:.8s"></span><span></span>
+            <span class="warm"></span><span class="hot" style="--d:1.4s"></span><span class="warm"></span><span class="hot" style="--d:2s"></span><span></span>
+            <span></span><span class="warm"></span><span class="hot" style="--d:2.6s"></span><span class="warm"></span><span></span>
+            <span class="hot" style="--d:3.2s"></span><span class="warm"></span><span></span><span class="warm"></span><span class="hot" style="--d:3.8s"></span>
+            <span></span><span class="hot" style="--d:4.4s"></span><span class="warm"></span><span class="hot" style="--d:5s"></span><span></span>
+          </div><div class="feature-map-plain"><b>Bright = strong match.</b><br>This map answers: “Where did this edge finder react?”</div></div>
+        </div>
+        <div class="big-idea"><b>Feature map = location map for one clue.</b> It is not a new photograph; it is a grid of match scores.</div>
+        <div class="lesson-tools"><button class="replay-btn" type="button">↻ Replay full sweep</button></div>
+      </div>
+    </section>
+
+    <!-- 15 · MANY FILTERS -->
+    <section class="slide simple-slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">05</span><span class="sec">What one CNN layer does</span></div>
+        <h2>Send a team of finders<br>over the same cat.</h2>
+        <p class="body" style="margin-top:15px;color:var(--muted)">One finder is not enough. A convolutional layer learns many finders, each looking for a different small pattern.</p>
+        <div class="filter-team lesson-animation replaying">
+          <div class="finder-worker" style="--delay:0s"><div class="cat-visual" data-mode="edge"></div><h3>Edge finder</h3><p>Strong around ears and face outline.</p><div class="finder-result">clue map 1</div></div>
+          <div class="finder-worker" style="--delay:1.5s"><div class="cat-visual" data-mode="whiskers"></div><h3>Line finder</h3><p>Strong on thin whisker-like strokes.</p><div class="finder-result">clue map 2</div></div>
+          <div class="finder-worker" style="--delay:3s"><div class="cat-visual" data-mode="texture"></div><h3>Texture finder</h3><p>Strong on fur-like changes.</p><div class="finder-result">clue map 3</div></div>
+        </div>
+        <div class="big-idea"><b>One CNN layer = many sliding checks running side by side.</b> Each check creates its own clue map.</div>
+        <div class="story-bridge"><span class="arrow">NEXT →</span>The next layer does not start again from raw pixels. It combines the <b>clues found by the previous layer.</b></div>
+      </div>
+    </section>
+
+    <!-- 16 · DEEP LAYERS -->
+    <section class="slide simple-slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">05</span><span class="sec">Why several layers help</span></div>
+        <h2>Small clues build<br>bigger clues.</h2>
+        <p class="body" style="margin-top:15px;color:var(--muted)">Think of LEGO pieces. The first layer finds simple marks. Later layers put nearby marks together until the pattern looks like a cat.</p>
+        <div class="build-simple lesson-animation replaying">
+          <div class="build-card" style="--delay:0s"><div class="cat-visual" data-mode="pixels"></div><h3>Pixels</h3><p>colour numbers</p></div>
+          <div class="build-card" style="--delay:1.4s"><div class="cat-visual" data-mode="edge"></div><h3>Lines</h3><p>edges and short strokes</p></div>
+          <div class="build-card" style="--delay:2.8s"><div class="cat-visual" data-mode="parts"></div><h3>Parts</h3><p>ear + eyes + whiskers</p></div>
+          <div class="build-card" style="--delay:4.2s"><div class="cat-visual" data-mode="prediction"></div><h3>Whole object</h3><p>enough evidence for CAT</p></div>
+        </div>
+        <div class="note"><b>The first layer does not know “cat.”</b> It finds simple patterns. The meaning appears only after several layers combine them.</div>
+        <div class="story-bridge"><span class="arrow">NEXT →</span>Some filter scores are useful and positive; others are negative. We need a very simple <b>ON/OFF gate.</b></div>
+      </div>
+    </section>
+
+    <!-- 17 · QUIZ 3 -->
+    <section class="slide simple-slide">
+      <div class="inner" style="display:grid;place-items:center">
+        <div>
+          <div class="eyebrow quiz-eb"><span class="num">🤔</span><span class="sec">Quick check 3</span></div>
+          <div class="quiz" data-answer="1">
+            <p class="q">Which sentence best describes a CNN?</p>
+            <div class="opts"><button><span class="key">A</span>It checks only one fixed corner of the image</button><button><span class="key">B</span>It slides small pattern finders across the image and combines their clues</button><button><span class="key">C</span>It stores the word “cat” inside every pixel</button></div>
+            <p class="expl"><b>B!</b> The sliding finders create clue maps. Deeper layers combine simple clues into parts and then objects.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 18 · RELU INTRO -->
+    <section class="slide simple-slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">05</span><span class="sec">ReLU · a simple gate</span></div>
+        <h2>Positive clue? Keep it.<br>Negative clue? Turn it to zero.</h2>
+        <p class="body" style="margin-top:15px;color:var(--muted)"><strong style="color:var(--text)">ReLU</strong> is an ON/OFF gate placed after a convolution. You only need one rule:</p>
+        <div class="big-idea"><b>ReLU:</b> keep numbers above 0; replace numbers below 0 with 0.</div>
+        <div class="relu-intro lesson-animation replaying">
+          <div class="relu-clue"><div class="clue-icon">👂</div><h3>Ear-edge score</h3><div class="score-change">+8 → +8</div><p>Positive clue stays ON.</p></div>
+          <div class="relu-clue neg"><div class="clue-icon">↩️</div><h3>Opposite-edge score</h3><div class="score-change"><span class="old-score">−3 → −3</span><span class="new-score">−3 → 0</span></div><p>Negative clue is muted.</p></div>
+          <div class="relu-clue"><div class="clue-icon">〰️</div><h3>Whisker-line score</h3><div class="score-change">+5 → +5</div><p>Positive clue stays ON.</p></div>
+        </div>
+        <div class="lesson-tools"><button class="replay-btn" type="button">↻ Replay the gate</button><span class="say-it"><b>That is enough for now.</b> The technical name “non-linearity” can wait.</span></div>
+      </div>
+    </section>
+
+    <!-- 19 · RELU ON CAT -->
+    <section class="slide simple-slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">05</span><span class="sec">ReLU · on our cat</span></div>
+        <h2>ReLU cleans the<br>cat’s clue map.</h2>
+        <p class="body" style="margin-top:15px;color:var(--muted)">The convolution may produce positive and negative responses. ReLU removes the negative ones before the next layer receives the map.</p>
+        <div class="relu-map-demo lesson-animation replaying">
+          <div class="relu-map-card"><div class="cat-visual" data-mode="edge"></div><div class="map-caption">before ReLU</div><div class="map-values"><span>+7</span><span class="neg">−3</span><span>+5</span><span class="neg">−1</span></div></div>
+          <div class="relu-gate"><strong>✂️</strong>ReLU<br>negative → 0</div>
+          <div class="relu-map-card"><div class="cat-visual" data-mode="relu"></div><div class="map-caption">after ReLU</div><div class="map-values"><span>+7</span><span class="zero">0</span><span>+5</span><span class="zero">0</span></div></div>
+        </div>
+        <div class="big-idea"><b>ReLU does not decide “cat.”</b> It only keeps active clues in a form that later layers can combine.</div>
+        <div class="story-bridge"><span class="arrow">NEXT →</span>The cleaned maps still contain many nearby numbers. We can make them smaller while keeping the <b>strongest nearby clue.</b></div>
+      </div>
+    </section>
+
+    <!-- 20 · POOLING INTRO -->
+    <section class="slide simple-slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">05</span><span class="sec">Max pooling · one small example</span></div>
+        <h2>Look at four nearby scores.<br>Keep the biggest.</h2>
+        <p class="body" style="margin-top:15px;color:var(--muted)"><strong style="color:var(--text)">Max pooling</strong> summarises a small area. It asks, “What was the strongest clue anywhere in this little neighbourhood?”</p>
+        <div class="pool-intro lesson-animation replaying">
+          <div><div class="pool-block"><span>2</span><span class="winner">8</span><span>1</span><span>4</span></div><div class="map-caption">four nearby ear-edge scores</div></div>
+          <div class="pool-arrow">→</div>
+          <div><div class="pool-result">8</div><div class="map-caption">one summary score</div></div>
+        </div>
+        <div class="big-idea"><b>Pooling = keep the strongest nearby clue.</b> The map becomes smaller, so the next layer has less work.</div>
+        <div class="lesson-tools"><button class="replay-btn" type="button">↻ Replay pooling</button></div>
+      </div>
+    </section>
+
+    <!-- 21 · POOLING PRACTICAL -->
+    <section class="slide simple-slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">05</span><span class="sec">Why pooling helps in real images</span></div>
+        <h2>The cat can move a little.<br>The clue still survives.</h2>
+        <p class="body" style="margin-top:15px;color:var(--muted)">A small shift changes the exact pixel containing the strongest ear edge. Pooling keeps the biggest value in the neighbourhood, so both views can give almost the same summary.</p>
+        <div class="shift-demo lesson-animation replaying">
+          <div class="shift-card first"><div class="shift-scene"><div class="cat-visual" data-mode="photo"></div><div class="shift-box"></div></div><div class="shift-output">nearby scores: 2, 8, 4, 3 → pooled 8</div></div>
+          <div class="shift-card second"><div class="shift-scene"><div class="cat-visual" data-mode="photo"></div><div class="shift-box"></div></div><div class="shift-output">nearby scores: 4, 7, 8, 2 → pooled 8</div></div>
+        </div>
+        <div class="note"><b>Practical meaning:</b> the ear does not need to land on one exact pixel for the next layer to know that a strong ear clue exists nearby.</div>
+        <div class="story-bridge"><span class="arrow">NEXT →</span>After several scan → ReLU → pool steps, the network has enough clues to <b>vote among the labels.</b></div>
+      </div>
+    </section>
+
+    <!-- 22 · QUIZ 4 -->
+    <section class="slide simple-slide">
+      <div class="inner">
+        <div class="eyebrow quiz-eb"><span class="num">🤔</span><span class="sec">Quick check 4 · two simple rules</span></div>
+        <div class="quiz-duo">
+          <div class="quiz" data-answer="1"><p class="q">ReLU receives the clue score <span class="mono accent-3">−5</span>. What leaves the gate?</p><div class="opts"><button><span class="key">A</span>−5</button><button><span class="key">B</span>0</button><button><span class="key">C</span>5</button></div><p class="expl"><b>B!</b> ReLU changes negative values to zero.</p></div>
+          <div class="quiz" data-answer="2"><p class="q">Pooling sees nearby scores <span class="mono accent">3, 7, 1, 5</span>. What survives?</p><div class="opts"><button><span class="key">A</span>3</button><button><span class="key">B</span>4</button><button><span class="key">C</span>7</button></div><p class="expl"><b>C!</b> Max pooling keeps the largest nearby score.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 23 · SOFTMAX INTRO -->
+    <section class="slide simple-slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">05</span><span class="sec">Softmax · the final vote</span></div>
+        <h2>Turn the final scores into<br>a 100-point vote.</h2>
+        <p class="body" style="margin-top:15px;color:var(--muted)"><strong style="color:var(--text)">Softmax</strong> changes the model’s final class scores into percentages that add up to 100%. The largest share becomes the prediction.</p>
+        <div class="vote-board lesson-animation replaying">
+          <div class="vote-cat"><div class="cat-visual" data-mode="parts"></div><div class="clue-list"><span>pointed edges</span><span>eye curves</span><span>whisker lines</span><span>fur texture</span></div><div class="map-caption">clues collected by earlier layers</div></div>
+          <div class="token-panel"><h3>25 dots = the full 100%</h3><div class="vote-tokens">
+            <i class="vote-token cat" style="--i:0"></i><i class="vote-token cat" style="--i:1"></i><i class="vote-token cat" style="--i:2"></i><i class="vote-token cat" style="--i:3"></i><i class="vote-token cat" style="--i:4"></i><i class="vote-token cat" style="--i:5"></i><i class="vote-token cat" style="--i:6"></i><i class="vote-token cat" style="--i:7"></i><i class="vote-token cat" style="--i:8"></i><i class="vote-token cat" style="--i:9"></i>
+            <i class="vote-token cat" style="--i:10"></i><i class="vote-token cat" style="--i:11"></i><i class="vote-token cat" style="--i:12"></i><i class="vote-token cat" style="--i:13"></i><i class="vote-token cat" style="--i:14"></i><i class="vote-token cat" style="--i:15"></i><i class="vote-token cat" style="--i:16"></i><i class="vote-token cat" style="--i:17"></i><i class="vote-token cat" style="--i:18"></i><i class="vote-token cat" style="--i:19"></i><i class="vote-token cat" style="--i:20"></i><i class="vote-token cat" style="--i:21"></i><i class="vote-token cat" style="--i:22"></i><i class="vote-token dog" style="--i:23"></i><i class="vote-token other" style="--i:24"></i>
+          </div><div class="vote-legend"><span><b style="color:var(--signal)">23 CAT</b> = 92%</span><span><b style="color:var(--predict)">1 DOG</b> = 4%</span><span><b style="color:var(--struct)">1 OTHER</b> = 4%</span></div></div>
+        </div>
+        <div class="big-idea"><b>Softmax does not find features.</b> It only turns the final evidence into an understandable choice.</div>
+        <div class="lesson-tools"><button class="replay-btn" type="button">↻ Replay the vote</button></div>
+      </div>
+    </section>
+
+    <!-- 24 · SOFTMAX DETAIL -->
+    <section class="slide simple-slide">
+      <div class="inner two">
+        <div>
+          <div class="eyebrow"><span class="num">05</span><span class="sec">The prediction for cat_07.jpg</span></div>
+          <h2>CAT receives the<br>largest share.</h2>
+          <p class="body" style="margin-top:16px;color:var(--muted)">Earlier layers gathered clues. Final neurons add the evidence for each possible label. Softmax converts those scores into percentages.</p>
+          <p class="body" style="margin-top:14px"><strong>CAT 92%</strong> is larger than DOG 5% and every other class, so the displayed prediction is <span class="accent-2">CAT</span>.</p>
+          <div class="note coral"><b>Confidence is not proof.</b> A model can still be confidently wrong, so we test it on many unseen images.</div>
+          <div class="story-bridge"><span class="arrow">NEXT →</span>Now replay the entire journey using only <b>five plain-language jobs.</b></div>
+        </div>
+        <div class="fig-side score-card">
+          <div class="score-head"><div class="cat-visual" data-mode="photo"></div><div><h3>Prediction for cat_07.jpg</h3><p>softmax output · top classes</p></div></div>
+          <div class="score-row cat"><b>CAT</b><div class="bar-bg"><div class="bar-fill" style="width:92%"></div></div><span class="pct">92%</span></div>
+          <div class="score-row"><b>DOG</b><div class="bar-bg"><div class="bar-fill" style="width:5%;animation-delay:.15s"></div></div><span class="pct">5%</span></div>
+          <div class="score-row"><b>DEER</b><div class="bar-bg"><div class="bar-fill" style="width:1.5%;animation-delay:.3s"></div></div><span class="pct">1.5%</span></div>
+          <div class="score-row"><b>OTHER</b><div class="bar-bg"><div class="bar-fill" style="width:1.5%;animation-delay:.45s"></div></div><span class="pct">1.5%</span></div>
+          <div class="prediction-stamp">CAT ✓</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 25 · FULL PIPELINE -->
+    <section class="slide simple-slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">05</span><span class="sec">The whole CNN, one last time</span></div>
+        <h2>Five jobs turn<br>cat pixels into CAT.</h2>
+        <div class="simple-pipeline lesson-animation replaying">
+          <div class="simple-stage" style="--delay:0s"><div class="cat-visual" data-mode="photo"></div><h3>1 · Read</h3><p>start with the cat’s pixel numbers</p><span class="tech">INPUT</span></div>
+          <div class="simple-stage" style="--delay:1.35s"><div class="cat-visual" data-mode="edge"></div><h3>2 · Search</h3><p>slide small pattern finders</p><span class="tech">CONVOLUTION</span></div>
+          <div class="simple-stage" style="--delay:2.7s"><div class="cat-visual" data-mode="relu"></div><h3>3 · Keep</h3><p>positive clues stay; negatives become 0</p><span class="tech">ReLU</span></div>
+          <div class="simple-stage" style="--delay:4.05s"><div class="cat-visual" data-mode="pool"></div><h3>4 · Shrink</h3><p>keep the strongest nearby clue</p><span class="tech">MAX POOLING</span></div>
+          <div class="simple-stage" style="--delay:5.4s"><div class="cat-visual" data-mode="prediction"></div><h3>5 · Vote</h3><p>CAT receives the largest percentage</p><span class="tech">SOFTMAX</span></div>
+        </div>
+        <div class="big-idea"><b>The memorable sentence:</b> search small patches → keep useful clues → keep the strongest nearby → vote for the label.</div>
+        <div class="lesson-tools"><button class="replay-btn" type="button">↻ Replay the full CNN</button><span class="say-it">Technical names are shown below the plain-language jobs.</span></div>
+      </div>
+    </section>
+
+    <!-- 26 · QUIZ 5 -->
+    <section class="slide simple-slide">
+      <div class="inner" style="display:grid;place-items:center">
+        <div>
+          <div class="eyebrow quiz-eb"><span class="num">🤔</span><span class="sec">Quick check 5</span></div>
+          <div class="quiz" data-answer="1">
+            <p class="q">Which explanation correctly follows our cat through the CNN?</p>
+            <div class="opts"><button><span class="key">A</span>Vote first, then search the pixels</button><button><span class="key">B</span>Search small patches, keep useful clues, shrink nearby clues, then vote</button><button><span class="key">C</span>Write a fixed rule for every possible cat pose</button></div>
+            <p class="expl"><b>B!</b> Convolution searches, ReLU keeps positive clues, pooling keeps the strongest nearby clue, and softmax produces the final vote.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 27 · DATASET -->
+    <section class="slide">
+      <div class="inner two">
+        <div>
+          <div class="eyebrow"><span class="num">06</span><span class="sec">Where the examples come from</span></div>
+          <h2>Our cat belongs to<br>the CIFAR-10 dataset.</h2>
+          <p class="body" style="margin-top:18px;color:var(--muted)">CIFAR-10 contains <strong style="color:var(--text)">60,000 colour images</strong>, each 32×32 pixels, divided into ten classes.</p>
+          <p class="body" style="margin-top:14px">The network trains on 50,000 images. The remaining 10,000 form a separate test set used to measure performance on unseen examples.</p>
+          <div class="note"><b>Cat is one class, not the whole task.</b> Softmax must share probability across all ten possibilities.</div>
+        </div>
+        <div class="fig-side dataset-cat-grid">
+          <div class="dataset-class"><span>✈️</span><b>airplane</b></div>
+          <div class="dataset-class"><span>🚗</span><b>automobile</b></div>
+          <div class="dataset-class"><span>🐦</span><b>bird</b></div>
+          <div class="dataset-class cat"><div class="cat-visual" data-mode="photo"></div><b>cat</b></div>
+          <div class="dataset-class"><span>🦌</span><b>deer</b></div>
+          <div class="dataset-class"><span>🐶</span><b>dog</b></div>
+          <div class="dataset-class"><span>🐸</span><b>frog</b></div>
+          <div class="dataset-class"><span>🐴</span><b>horse</b></div>
+          <div class="dataset-class"><span>🚢</span><b>ship</b></div>
+          <div class="dataset-class"><span>🚚</span><b>truck</b></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 28 · CODE 1 -->
+    <section class="slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">07</span><span class="sec">Code · Step 1</span></div>
+        <h2>Load and prepare the images</h2>
+        <div class="two" style="margin-top:24px;align-items:start;gap:36px">
+          <div class="code-wrap">
+            <div class="code-head"><div class="dots3"><i style="background:#FF6B6B"></i><i style="background:#FFD93D"></i><i style="background:#6BCB77"></i></div><span class="fname">cat_cnn.py · data</span></div>
+            <pre><code class="py">import tensorflow as tf
+from tensorflow.keras import datasets, layers, models
+import matplotlib.pyplot as plt
+import numpy as np
+
+(train_images, train_labels), (test_images, test_labels) = \
+    datasets.cifar10.load_data()
+
+# Pixel values: 0-255 → 0-1
+train_images = train_images / 255.0
+test_images  = test_images  / 255.0
+
+class_names = ['airplane','automobile','bird','cat','deer',
+               'dog','frog','horse','ship','truck']</code></pre>
+          </div>
+          <div class="annot">
+            <div class="a"><code>load_data()</code><span>Downloads the labelled training and test images.</span></div>
+            <div class="a"><code>/ 255.0</code><span>Normalises every RGB pixel channel to the range 0–1.</span></div>
+            <div class="a"><code>class_names</code><span>Maps the ten softmax positions to readable labels, including <b>cat</b>.</span></div>
+            <div class="output-preview" style="grid-template-columns:105px 1fr;margin-top:8px"><div class="cat-visual" data-mode="pixels"></div><div><div class="pred">Our cat now exists as a <b>tensor</b>.</div><code>shape: (32, 32, 3)</code></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 29 · CODE 2 -->
+    <section class="slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">07</span><span class="sec">Code · Step 2</span></div>
+        <h2>Build the five-job cat pipeline</h2>
+        <div class="two" style="margin-top:24px;align-items:start;gap:36px">
+          <div class="code-wrap">
+            <div class="code-head"><div class="dots3"><i style="background:#FF6B6B"></i><i style="background:#FFD93D"></i><i style="background:#6BCB77"></i></div><span class="fname">cat_cnn.py · model</span></div>
+            <pre><code class="py">model = models.Sequential([
+    layers.Input(shape=(32, 32, 3)),
+
+    layers.Conv2D(32, (3,3), activation='relu'),
+    layers.MaxPooling2D((2,2)),
+
+    layers.Conv2D(64, (3,3), activation='relu'),
+    layers.MaxPooling2D((2,2)),
+
+    layers.Conv2D(64, (3,3), activation='relu'),
+    layers.Flatten(),
+    layers.Dense(64, activation='relu'),
+    layers.Dense(10, activation='softmax')
+])</code></pre>
+          </div>
+          <div class="annot">
+            <div class="a"><code>Input(32,32,3)</code><span>The cat enters as 32×32 pixels with three colour channels.</span></div>
+            <div class="a"><code>Conv2D</code><span>Small learned finders scan the cat for local patterns.</span></div>
+            <div class="a"><code>activation='relu'</code><span>Negative clue scores become zero; positive scores stay.</span></div>
+            <div class="a"><code>MaxPooling2D</code><span>Each small area keeps its strongest clue, making the map smaller.</span></div>
+            <div class="a"><code>Dense(10,'softmax')</code><span>The ten label scores become percentages; the largest is the prediction.</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 30 · CODE 3 -->
+    <section class="slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">07</span><span class="sec">Code · Step 3</span></div>
+        <h2>Train: guess, compare, adjust</h2>
+        <div class="two" style="margin-top:24px;align-items:start;gap:36px">
+          <div class="code-wrap">
+            <div class="code-head"><div class="dots3"><i style="background:#FF6B6B"></i><i style="background:#FFD93D"></i><i style="background:#6BCB77"></i></div><span class="fname">cat_cnn.py · training</span></div>
+            <pre><code class="py">model.compile(
+    optimizer='adam',
+    loss='sparse_categorical_crossentropy',
+    metrics=['accuracy'])
+
+history = model.fit(
+    train_images,
+    train_labels,
+    epochs=10,
+    batch_size=64,
+    validation_split=0.1)</code></pre>
+          </div>
+          <div class="annot">
+            <div class="a"><code>loss</code><span>Measures the gap between the predicted probability and the correct label.</span></div>
+            <div class="a"><code>optimizer='adam'</code><span>Uses that error to adjust the weights.</span></div>
+            <div class="a"><code>epochs=10</code><span>Ten full passes through the training examples.</span></div>
+            <div class="a"><code>validation_split</code><span>Holds back part of the training set to monitor learning during training.</span></div>
+            <div class="note" style="margin-top:8px"><b>Same loop as slide 6:</b> show → guess → compare → adjust.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 31 · CODE 4 -->
+    <section class="slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">07</span><span class="sec">Code · Step 4</span></div>
+        <h2>Find an unseen cat and predict it</h2>
+        <div class="two" style="margin-top:24px;align-items:start;gap:36px">
+          <div class="code-wrap">
+            <div class="code-head"><div class="dots3"><i style="background:#FF6B6B"></i><i style="background:#FFD93D"></i><i style="background:#6BCB77"></i></div><span class="fname">cat_cnn.py · prediction</span></div>
+            <pre><code class="py"># Final test on images never used for training
+loss, accuracy = model.evaluate(test_images, test_labels)
+
+# Select one test image whose true class is cat
+cat_class = class_names.index('cat')
+cat_index = np.where(test_labels.flatten() == cat_class)[0][0]
+cat_image = test_images[cat_index]
+
+probabilities = model.predict(cat_image[None, ...])[0]
+predicted_class = np.argmax(probabilities)
+
+plt.imshow(cat_image)
+plt.title(
+    f'Prediction: {class_names[predicted_class]} '
+    f'({probabilities[predicted_class]:.1%})')
+plt.axis('off')
+plt.show()</code></pre>
+          </div>
+          <div class="annot">
+            <div class="a"><code>np.where(...cat...)</code><span>Chooses an actual cat from the unseen test set, so the example stays consistent.</span></div>
+            <div class="a"><code>cat_image[None,...]</code><span>Adds the batch dimension expected by the model.</span></div>
+            <div class="a"><code>probabilities</code><span>The ten softmax outputs.</span></div>
+            <div class="a"><code>np.argmax</code><span>Selects the largest probability—the final label.</span></div>
+            <div class="output-preview"><div class="cat-visual" data-mode="prediction"></div><div><div class="pred">Displayed result: <b>Prediction: cat</b></div><code>image → Conv → ReLU → Pool → Softmax</code></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 32 · OVERFITTING -->
+    <section class="slide">
+      <div class="inner two">
+        <div>
+          <div class="eyebrow"><span class="num">08</span><span class="sec">One trap</span></div>
+          <h2>Memorising one cat<br>is not learning “cat.”</h2>
+          <p class="body" style="margin-top:18px;color:var(--muted)"><strong style="color:var(--text)">Overfitting</strong> happens when the model performs well on familiar training images but poorly on new cats.</p>
+          <p class="body" style="margin-top:14px">Data augmentation creates realistic variations—flips, small rotations, crops, and brightness changes—so the model must rely on stable cat features rather than exact pixels.</p>
+          <div class="annot" style="margin-top:18px">
+            <div class="a"><code>RandomFlip</code><span>Shows the same type of cat facing the other direction.</span></div>
+            <div class="a"><code>RandomRotation</code><span>Prevents dependence on one exact pose.</span></div>
+            <div class="a"><code>Dropout</code><span>Reduces reliance on a small set of neurons.</span></div>
+          </div>
+        </div>
+        <div class="fig-side">
+          <div class="aug-row">
+            <div class="aug-card"><div class="cat-visual" data-mode="photo"></div><b>original</b></div>
+            <div class="aug-card"><div class="cat-visual" data-mode="photo"></div><b>flipped</b></div>
+            <div class="aug-card"><div class="cat-visual" data-mode="photo"></div><b>rotated</b></div>
+            <div class="aug-card"><div class="cat-visual" data-mode="photo"></div><b>dimmer</b></div>
+          </div>
+          <div class="note" style="margin-top:18px"><b>Same label: CAT.</b> The pixels change, but the object identity should not.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 33 · QUIZ 6 -->
+    <section class="slide">
+      <div class="inner" style="display:grid;place-items:center">
+        <div>
+          <div class="eyebrow quiz-eb"><span class="num">🤔</span><span class="sec">Quick check 6</span></div>
+          <div class="quiz" data-answer="0">
+            <p class="q">The model recognises the exact training cat but fails when the same cat is slightly rotated. What is the likely problem?</p>
+            <div class="opts">
+              <button><span class="key">A</span>Overfitting to the training pixels</button>
+              <button><span class="key">B</span>Softmax probabilities add to 100%</button>
+              <button><span class="key">C</span>The image has three colour channels</button>
+            </div>
+            <p class="expl"><b>A!</b> It memorised details of familiar images instead of learning robust features that generalise to new views.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 34 · RECAP -->
+    <section class="slide">
+      <div class="inner">
+        <div class="eyebrow"><span class="num">09</span><span class="sec">Recap the cat journey</span></div>
+        <h2>Remember the five jobs, then attach the names</h2>
+        <div class="recap-chain">
+          <div class="recap-node"><div class="cat-visual" data-mode="pixels"></div><b>Pixels</b><code>Input(32,32,3)</code><p>How is the cat represented?</p></div>
+          <div class="recap-node"><div class="cat-visual" data-mode="edge"></div><b>Convolution</b><code>Conv2D</code><p>Search small patches for clues.</p></div>
+          <div class="recap-node"><div class="cat-visual" data-mode="relu"></div><b>ReLU</b><code>activation='relu'</code><p>Keep positive clues; mute negatives.</p></div>
+          <div class="recap-node"><div class="cat-visual" data-mode="pool"></div><b>Pooling</b><code>MaxPooling2D</code><p>Keep the strongest clue nearby.</p></div>
+          <div class="recap-node"><div class="cat-visual" data-mode="prediction"></div><b>Softmax</b><code>Dense(10,'softmax')</code><p>Turn scores into a final vote.</p></div>
+        </div>
+        <table class="maptbl" style="margin-top:22px">
+          <thead><tr><th>Teaching transition</th><th>Plain-language answer</th></tr></thead>
+          <tbody>
+            <tr><td>Image → pixels</td><td>The network can only process numbers.</td></tr>
+            <tr><td>Pixels → convolution</td><td>Small finders slide across the cat and score each patch.</td></tr>
+            <tr><td>Convolution → ReLU</td><td>Positive clue scores stay; negative scores become zero.</td></tr>
+            <tr><td>ReLU → pooling</td><td>Keep the strongest nearby clue and make the map smaller.</td></tr>
+            <tr><td>Clues → softmax</td><td>Share 100% across labels; the largest share wins.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 35 · CLOSE -->
+    <section class="slide">
+      <div class="inner two">
+        <div>
+          <div class="eyebrow"><span class="num">→</span><span class="sec">Ready for the practical</span></div>
+          <h2>You can now explain<br><span class="accent">cat image → CAT.</span></h2>
+          <p class="body" style="margin-top:18px;color:var(--muted)">Explain the plain jobs first: read, search, keep, shrink, vote. Then attach the names: input, convolution, ReLU, max pooling, and softmax.</p>
+          <div class="case-line"><span>FINAL STORY</span><b>cat_07.jpg</b><span>→ search → keep → shrink → vote → CAT</span></div>
+        </div>
+        <div class="fig-side">
+          <div class="cat-card">
+            <div class="cat-visual hero" data-mode="prediction"></div>
+            <div class="prediction-stamp">CAT 92% ✓</div>
+            <div class="meta"><span>same image as slide 1</span><b>now every step is explainable</b></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+  </div>
+</div>
+
+<nav class="nav">
+  <div class="arrows">
+    <button id="prev" aria-label="Previous slide">← Prev</button>
+    <button id="next" aria-label="Next slide">Next →</button>
+  </div>
+  <div class="dots" id="dots" role="tablist" aria-label="Slides"></div>
+  <div class="hint">← → arrows · swipe · click dots</div>
+</nav>
+
+<script>
+(function(){
+  var track = document.getElementById('track');
+  var slides = Array.prototype.slice.call(track.children);
+  var N = slides.length;
+  var i = 0;
+  var prev = document.getElementById('prev');
+  var next = document.getElementById('next');
+  var dotsWrap = document.getElementById('dots');
+  var progress = document.getElementById('progress');
+  var curEl = document.getElementById('cur');
+  document.getElementById('tot').textContent = String(N).padStart(2,'0');
+
+  for(var d=0; d<N; d++){
+    (function(d){
+      var b = document.createElement('button');
+      b.setAttribute('role','tab');
+      b.setAttribute('aria-label','Go to slide '+(d+1));
+      if(slides[d].querySelector('.quiz')){ b.className = 'qdot'; }
+      b.addEventListener('click', function(){ go(d); });
+      dotsWrap.appendChild(b);
+    })(d);
+  }
+  var dotBtns = Array.prototype.slice.call(dotsWrap.children);
+
+  // history writes are blocked in sandboxed iframes (about:srcdoc) — always guard
+  function setHash(){
+    try{
+      if(location.hash !== '#'+(i+1)){ history.replaceState(null,'','#'+(i+1)); }
+    }catch(e){ /* sandboxed preview: skip deep-linking, everything else works */ }
+  }
+
+  function restartLessonAnimations(slide){
+    if(!slide) return;
+    Array.prototype.slice.call(slide.querySelectorAll('.lesson-animation')).forEach(function(block){
+      block.classList.remove('replaying');
+      void block.offsetWidth;
+      block.classList.add('replaying');
+    });
+  }
+
+  function render(){
+    track.style.transform = 'translate3d(' + (-i*100) + 'vw,0,0)';
+    curEl.textContent = String(i+1).padStart(2,'0');
+    progress.style.width = ((i)/(N-1)*100) + '%';
+    prev.disabled = (i===0);
+    next.disabled = (i===N-1);
+    slides.forEach(function(slide,idx){ slide.classList.toggle('is-active', idx===i); });
+    dotBtns.forEach(function(b,idx){ b.setAttribute('aria-current', idx===i ? 'true':'false'); });
+    restartLessonAnimations(slides[i]);
+    setHash();
+  }
+  function go(n){
+    var nextIndex = Math.max(0, Math.min(N-1, n));
+    if(nextIndex === i){ render(); return; }
+    i = nextIndex;
+    slides[i].scrollTop = 0;
+    render();
+  }
+
+  prev.addEventListener('click', function(){ go(i-1); });
+  next.addEventListener('click', function(){ go(i+1); });
+
+  document.addEventListener('keydown', function(e){
+    if(e.key==='ArrowRight' || e.key==='PageDown'){ e.preventDefault(); go(i+1); }
+    else if(e.key==='ArrowLeft' || e.key==='PageUp'){ e.preventDefault(); go(i-1); }
+    else if(e.key==='Home'){ go(0); }
+    else if(e.key==='End'){ go(N-1); }
+  });
+
+  var x0=null, y0=null, swipeBlocked=false;
+  var swipeExclusions = '.route-flow,.feature-ladder,.full-cat-pipe,.recap-chain,.pipe,.aug-row,pre,button,a,.quiz .opts,.maptbl';
+  function resetTouch(){ x0=null; y0=null; swipeBlocked=false; }
+  track.addEventListener('touchstart', function(e){
+    if(e.touches.length !== 1){ resetTouch(); return; }
+    x0 = e.touches[0].clientX;
+    y0 = e.touches[0].clientY;
+    swipeBlocked = !!(e.target.closest && e.target.closest(swipeExclusions));
+  }, {passive:true});
+  track.addEventListener('touchend', function(e){
+    if(x0===null || y0===null || !e.changedTouches.length){ resetTouch(); return; }
+    var dx = e.changedTouches[0].clientX - x0;
+    var dy = e.changedTouches[0].clientY - y0;
+    if(!swipeBlocked && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.35){
+      go(i + (dx<0 ? 1 : -1));
+    }
+    resetTouch();
+  }, {passive:true});
+  track.addEventListener('touchcancel', resetTouch, {passive:true});
+
+  function fromHash(){
+    try{
+      var h = parseInt((location.hash||'').replace('#',''),10);
+      if(!isNaN(h) && h>=1 && h<=N){ i = h-1; }
+    }catch(e){}
+  }
+  window.addEventListener('hashchange', function(){ fromHash(); render(); });
+  window.addEventListener('resize', function(){ render(); }, {passive:true});
+  fromHash();
+
+  /* term words: split into letters that pop in one by one */
+  Array.prototype.slice.call(document.querySelectorAll('.term-word[data-split]')).forEach(function(el){
+    var txt = el.textContent;
+    el.textContent = '';
+    for(var c=0; c<txt.length; c++){
+      var sp = document.createElement('span');
+      sp.textContent = txt[c] === ' ' ? '\u00A0' : txt[c];
+      sp.style.animationDelay = (c*55) + 'ms';
+      el.appendChild(sp);
+    }
+  });
+
+  /* quizzes */
+  Array.prototype.slice.call(document.querySelectorAll('.quiz')).forEach(function(qz){
+    var answer = parseInt(qz.getAttribute('data-answer'),10);
+    var opts = Array.prototype.slice.call(qz.querySelectorAll('.opts button'));
+    opts.forEach(function(btn, idx){
+      btn.addEventListener('click', function(){
+        if(qz.classList.contains('done')) return;
+        if(idx === answer){
+          btn.classList.add('right');
+          qz.classList.add('done');
+        } else {
+          btn.classList.remove('wrong');
+          void btn.offsetWidth;
+          btn.classList.add('wrong');
+        }
+      });
+    });
+  });
+
+
+  /* replay buttons for the practical teaching animations */
+  Array.prototype.slice.call(document.querySelectorAll('.replay-btn')).forEach(function(btn){
+    btn.addEventListener('click', function(){
+      restartLessonAnimations(btn.closest('.slide'));
+    });
+  });
+
+  /* mini-game: choose the image patch that best matches the edge filter */
+  Array.prototype.slice.call(document.querySelectorAll('.patch-game')).forEach(function(game){
+    var correct = parseInt(game.getAttribute('data-correct'),10);
+    var choices = Array.prototype.slice.call(game.querySelectorAll('.patch-choice'));
+    var feedback = game.querySelector('.game-feedback');
+    choices.forEach(function(choice,idx){
+      choice.addEventListener('click', function(){
+        choices.forEach(function(c){ c.classList.remove('wrong'); });
+        feedback.classList.remove('good','bad');
+        if(idx === correct){
+          choice.classList.add('correct');
+          game.classList.add('solved');
+          feedback.classList.add('good');
+          feedback.innerHTML = '<b style="color:var(--activate)">Correct — high score 8.4.</b> Dark on the left and bright on the right matches the finder’s pattern.';
+        }else{
+          choice.classList.add('wrong');
+          feedback.classList.add('bad');
+          feedback.innerHTML = '<b style="color:var(--predict)">Low match.</b> Compare the patch from left to right: this finder wants a clear dark-to-bright boundary.';
+        }
+      });
+    });
+  });
+
+  /* hero pixel cat */
+  var hero = document.getElementById('heropix');
+  if(hero){
+    var CAT = [
+      0,1,0,0,0,0,1,0,
+      0,1,1,0,0,1,1,0,
+      0,1,1,1,1,1,1,0,
+      1,1,2,1,1,2,1,1,
+      1,1,1,1,1,1,1,1,
+      1,1,1,3,3,1,1,1,
+      0,1,1,1,1,1,1,0,
+      0,0,1,1,1,1,0,0
+    ];
+    for(var k=0;k<64;k++){
+      var cell = document.createElement('i');
+      if(CAT[k]===1){ cell.style.animationDelay = (k*47)%3200 + 'ms'; }
+      else if(CAT[k]===2){ cell.style.background='var(--activate)'; cell.style.animation='none'; }
+      else if(CAT[k]===3){ cell.style.background='var(--predict)'; cell.style.animation='none'; }
+      else { cell.style.animation='none'; cell.style.opacity='.35'; }
+      hero.appendChild(cell);
+    }
+  }
+
+  /* image ⇄ numbers flip */
+  var flip = document.getElementById('flip');
+  var flipBtn = document.getElementById('flipBtn');
+  var ng = document.getElementById('numgrid');
+  if(ng){
+    for(var k2=0;k2<36;k2++){
+      var v = Math.floor(Math.random()*256);
+      var s = document.createElement('span');
+      var t = v/255;
+      var r = Math.round(30 + t*180), g = Math.round(20 + t*210), bl = Math.round(60 - t*30 + (1-t)*40);
+      s.style.background = 'rgb('+r+','+g+','+bl+')';
+      s.style.color = t>0.5 ? '#0E1420' : '#EAF0F8';
+      s.textContent = v;
+      ng.appendChild(s);
+    }
+  }
+  if(flipBtn && flip){
+    flipBtn.addEventListener('click', function(){
+      var showing = flip.classList.toggle('show-nums');
+      flipBtn.textContent = showing ? '← Back to the photo' : 'See what the computer sees →';
+    });
+  }
+
+  /* ---- SVG net builders ---- */
+  var svgns = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs){
+    var e = document.createElementNS(svgns, tag);
+    for(var a in attrs){ e.setAttribute(a, attrs[a]); }
+    return e;
+  }
+
+  /* slide 10: small neural net 4-5-3 with flowing connections */
+  var net = document.getElementById('netSvg');
+  if(net){
+    var layers = [
+      {x:40,  n:4, fill:'#223049', stroke:'#34E0C4'},
+      {x:150, n:5, fill:'#223049', stroke:'#8A7BF7'},
+      {x:260, n:3, fill:'#223049', stroke:'#FF7E6B'}
+    ];
+    function ys(n,h){ var out=[],gap=h/(n+1); for(var j=1;j<=n;j++) out.push(j*gap); return out; }
+    var H = 210;
+    var pos = layers.map(function(L){ return ys(L.n,H).map(function(y){ return {x:L.x,y:y}; }); });
+    // connections first (behind)
+    for(var li=0; li<pos.length-1; li++){
+      pos[li].forEach(function(a, ai){
+        pos[li+1].forEach(function(b, bi){
+          var ln = el('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,stroke:'#2A3A55','stroke-width':1.2,'class':'flow'});
+          ln.style.animationDelay = ((ai*3+bi)%7)*0.15 + 's';
+          net.appendChild(ln);
+        });
+      });
+    }
+    pos.forEach(function(col, ci){
+      col.forEach(function(p){
+        net.appendChild(el('circle',{cx:p.x,cy:p.y,r:11,fill:layers[ci].fill,stroke:layers[ci].stroke,'stroke-width':2}));
+      });
+    });
+    var t1 = el('text',{x:40,y:14,'text-anchor':'middle','font-family':'IBM Plex Mono','font-size':9,fill:'#5D6E88'}); t1.textContent='inputs'; net.appendChild(t1);
+    var t2 = el('text',{x:150,y:14,'text-anchor':'middle','font-family':'IBM Plex Mono','font-size':9,fill:'#5D6E88'}); t2.textContent='neurons'; net.appendChild(t2);
+    var t3 = el('text',{x:260,y:14,'text-anchor':'middle','font-family':'IBM Plex Mono','font-size':9,fill:'#5D6E88'}); t3.textContent='answers'; net.appendChild(t3);
+  }
+
+  /* slide 11: dense wiring explosion — 14 pixels each wired to 4 neurons */
+  var dense = document.getElementById('denseSvg');
+  if(dense){
+    var nIn = 14, nOut = 4, H2 = 220;
+    var inYs = [], gap = (H2-20)/(nIn-1);
+    for(var p2=0;p2<nIn;p2++) inYs.push(12+p2*gap);
+    var outYs = [55,95,135,175];
+    inYs.forEach(function(y,ai){
+      outYs.forEach(function(oy,bi){
+        var ln = el('line',{x1:56,y1:y,x2:236,y2:oy,stroke:'#2A3A55','stroke-width':.8,opacity:.55,'class':'flow'});
+        ln.style.animationDelay = ((ai+bi)%9)*0.13 + 's';
+        dense.appendChild(ln);
+      });
+    });
+    inYs.forEach(function(y){
+      dense.appendChild(el('rect',{x:34,y:y-7,width:16,height:14,rx:3,fill:'#223049',stroke:'#34E0C4','stroke-width':1.2}));
+    });
+    outYs.forEach(function(oy){
+      dense.appendChild(el('circle',{cx:244,cy:oy,r:11,fill:'#223049',stroke:'#8A7BF7','stroke-width':2}));
+    });
+    var lt = el('text',{x:42,y:H2-2,'text-anchor':'middle','font-family':'IBM Plex Mono','font-size':9,fill:'#5D6E88'}); lt.textContent='pixels'; dense.appendChild(lt);
+    var rt = el('text',{x:244,y:210,'text-anchor':'middle','font-family':'IBM Plex Mono','font-size':9,fill:'#5D6E88'}); rt.textContent='neurons'; dense.appendChild(rt);
+  }
+
+  /* slide 15: patch wiring — 3x3 patch of a 6x6 grid wired to ONE neuron */
+  var patch = document.getElementById('patchSvg');
+  if(patch){
+    var cs = 24, gx = 20, gy = 30;
+    for(var py=0; py<6; py++){
+      for(var px=0; px<6; px++){
+        var inPatch = (px>=1 && px<=3 && py>=2 && py<=4);
+        patch.appendChild(el('rect',{
+          x:gx+px*(cs+3), y:gy+py*(cs+3), width:cs, height:cs, rx:4,
+          fill: inPatch ? 'rgba(52,224,196,.22)' : '#1a2438',
+          stroke: inPatch ? '#34E0C4' : '#2A3A55', 'stroke-width': inPatch?1.6:1
+        }));
+      }
+    }
+    // 9 lines from patch cells to one neuron
+    var nx = 262, nyy = 118, d3 = 0;
+    for(var qy=2; qy<=4; qy++){
+      for(var qx=1; qx<=3; qx++){
+        var cx2 = gx+qx*(cs+3)+cs/2, cy2 = gy+qy*(cs+3)+cs/2;
+        var ln2 = el('line',{x1:cx2,y1:cy2,x2:nx-13,y2:nyy,stroke:'#34E0C4','stroke-width':1.2,opacity:.7,'class':'flow'});
+        ln2.style.animationDelay = (d3++*0.12)+'s';
+        patch.appendChild(ln2);
+      }
+    }
+    patch.appendChild(el('circle',{cx:nx,cy:nyy,r:13,fill:'#223049',stroke:'#C7ED4F','stroke-width':2.4}));
+    var pt = el('text',{x:nx,y:nyy-24,'text-anchor':'middle','font-family':'IBM Plex Mono','font-size':9,fill:'#C7ED4F'}); pt.textContent='9 wires only'; patch.appendChild(pt);
+    var gt = el('text',{x:gx+80,y:22,'text-anchor':'middle','font-family':'IBM Plex Mono','font-size':9,fill:'#5D6E88'}); gt.textContent='image'; patch.appendChild(gt);
+  }
+
+  /* convolution figure: 5x5 input + 3x3 animated output */
+  var cellsG = document.getElementById('cells');
+  if(cellsG){
+    for(var y2=0; y2<5; y2++){
+      for(var x2=0; x2<5; x2++){
+        var tt2 = (x2+y2)/8;
+        cellsG.appendChild(el('rect',{
+          x:x2*32, y:y2*32, width:28, height:28, rx:5,
+          fill:'rgb('+Math.round(26+tt2*40)+','+Math.round(34+tt2*70)+','+Math.round(52+tt2*30)+')'
+        }));
+      }
+    }
+  }
+  var outG = document.getElementById('outcells');
+  if(outG){
+    for(var oy=0; oy<3; oy++){
+      for(var ox=0; ox<3; ox++){
+        var oc = el('rect',{x:ox*30,y:oy*30,width:26,height:26,rx:5,fill:'#34E0C4','class':'out-cell'});
+        oc.style.animationDelay = ((oy*3+ox) * (6/9)) + 's';
+        outG.appendChild(oc);
+      }
+    }
+  }
+
+  /* tiny Python highlighter — single pass, safe escaping */
+  var KW = ['import','from','as','def','return','if','else','elif','for','in','with','class','and','or','not','None','True','False','lambda','while','print'];
+  function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function hlCode(raw){
+    return raw.split('\n').map(function(line){
+      var code = line, com = '';
+      var hi = line.indexOf('#');
+      if(hi !== -1){ code = line.slice(0,hi); com = line.slice(hi); }
+      var out = '';
+      var re = /('[^']*'|"[^"]*")|(\d+\.?\d*)|([A-Za-z_][A-Za-z0-9_]*)|([\s\S])/g;
+      var m;
+      while((m = re.exec(code)) !== null){
+        if(m[1]){ out += '<span class="tok-str">' + esc(m[1]) + '</span>'; }
+        else if(m[2]){ out += '<span class="tok-num">' + m[2] + '</span>'; }
+        else if(m[3]){
+          var w = m[3];
+          var after = code.slice(re.lastIndex);
+          if(KW.indexOf(w) !== -1){ out += '<span class="tok-kw">' + w + '</span>'; }
+          else if(/^\s*\(/.test(after)){ out += '<span class="tok-fn">' + esc(w) + '</span>'; }
+          else { out += esc(w); }
+        }
+        else { out += esc(m[4]); }
+      }
+      if(com){ out += '<span class="tok-com">' + esc(com) + '</span>'; }
+      return out;
+    }).join('\n');
+  }
+  Array.prototype.slice.call(document.querySelectorAll('code.py')).forEach(function(el2){
+    el2.innerHTML = hlCode(el2.textContent);
+  });
+
+  render();
+})();
+</script>
+
+<script>
+(function(){
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var XHTML_NS = 'http://www.w3.org/1999/xhtml';
+
+  var PIXELS = [
+    '0100000100','0110001100','0111111100','1121112110','1111331110',
+    '1114441110','1111111110','0111111100','0011111000','0001110000'
+  ];
+
+  function escAttr(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+  function photoShapes(tint, dark, details){
+    tint=tint||'#C97943'; dark=dark||'#3D241A'; details=details||'#F6D2A8';
+    return ''+
+      '<circle cx="28" cy="34" r="34" fill="rgba(52,224,196,.08)"/>'+
+      '<circle cx="137" cy="24" r="28" fill="rgba(138,123,247,.08)"/>'+
+      '<ellipse cx="80" cy="132" rx="52" ry="38" fill="#152034"/>'+
+      '<ellipse cx="80" cy="119" rx="42" ry="34" fill="'+tint+'"/>'+
+      '<path d="M43 62 L48 22 L72 50 Z" fill="'+tint+'"/>'+
+      '<path d="M117 62 L112 22 L88 50 Z" fill="'+tint+'"/>'+
+      '<path d="M49 52 L51 32 L64 49 Z" fill="#EFAF89" opacity=".85"/>'+
+      '<path d="M111 52 L109 32 L96 49 Z" fill="#EFAF89" opacity=".85"/>'+
+      '<ellipse cx="80" cy="76" rx="42" ry="38" fill="'+tint+'"/>'+
+      '<path d="M62 48 Q80 58 98 48" fill="none" stroke="'+dark+'" stroke-width="5" stroke-linecap="round" opacity=".58"/>'+
+      '<path d="M55 59 Q67 66 74 55" fill="none" stroke="'+dark+'" stroke-width="4" stroke-linecap="round" opacity=".48"/>'+
+      '<path d="M105 59 Q93 66 86 55" fill="none" stroke="'+dark+'" stroke-width="4" stroke-linecap="round" opacity=".48"/>'+
+      '<ellipse cx="63" cy="74" rx="8" ry="10" fill="#102032"/>'+
+      '<ellipse cx="97" cy="74" rx="8" ry="10" fill="#102032"/>'+
+      '<circle cx="65" cy="71" r="2.6" fill="#C7ED4F"/>'+
+      '<circle cx="99" cy="71" r="2.6" fill="#C7ED4F"/>'+
+      '<ellipse cx="80" cy="92" rx="22" ry="15" fill="'+details+'" opacity=".92"/>'+
+      '<path d="M74 87 Q80 82 86 87 Q84 94 80 95 Q76 94 74 87" fill="#8F4A4A"/>'+
+      '<path d="M80 95 Q75 100 70 98 M80 95 Q85 100 90 98" fill="none" stroke="'+dark+'" stroke-width="2" stroke-linecap="round"/>'+
+      '<path d="M58 92 L22 84 M57 98 L18 99 M60 104 L27 114" fill="none" stroke="'+details+'" stroke-width="2.2" stroke-linecap="round"/>'+
+      '<path d="M102 92 L138 84 M103 98 L142 99 M100 104 L133 114" fill="none" stroke="'+details+'" stroke-width="2.2" stroke-linecap="round"/>'+
+      '<path d="M54 116 Q80 130 106 116" fill="none" stroke="'+dark+'" stroke-width="4" stroke-linecap="round" opacity=".32"/>';
+  }
+
+  function pixelSvg(){
+    var colors={0:'#172238',1:'#C97943',2:'#102032',3:'#EFB789',4:'#F6D2A8'};
+    var out='<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pixel representation of the cat image"><rect width="160" height="160" rx="18" fill="#0D1421"/>';
+    var cell=13,gap=2,start=6;
+    for(var y=0;y<PIXELS.length;y++) for(var x=0;x<PIXELS[y].length;x++){
+      var v=PIXELS[y][x],xx=start+x*(cell+gap),yy=start+y*(cell+gap);
+      out+='<rect x="'+xx+'" y="'+yy+'" width="'+cell+'" height="'+cell+'" rx="2.6" fill="'+colors[v]+'"/>';
+    }
+    return out+'<rect x="1" y="1" width="158" height="158" rx="17" fill="none" stroke="#2A3A55"/></svg>';
+  }
+
+  function channelSvg(color,label){
+    return '<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+escAttr(label)+' colour channel of cat"><rect width="160" height="160" rx="18" fill="#0D1421"/><g opacity=".88">'+photoShapes(color,'#0D1421',color)+'</g><rect x="1" y="1" width="158" height="158" rx="17" fill="none" stroke="'+color+'" opacity=".6"/><text x="80" y="149" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="'+color+'">'+label.toUpperCase()+'</text></svg>';
+  }
+
+  function edgeSvg(mode){
+    var accent=mode==='relu'?'#C7ED4F':'#34E0C4';
+    var muted=mode==='relu'?'#2B3B50':'#5D6E88';
+    var extra=mode==='whiskers'?'<path d="M58 92 L18 82 M57 98 L13 99 M60 104 L23 118 M102 92 L142 82 M103 98 L147 99 M100 104 L137 118" stroke="#C7ED4F" stroke-width="3" fill="none" stroke-linecap="round"/>':'';
+    return '<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cat feature map"><rect width="160" height="160" rx="18" fill="#09101A"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M43 62 L48 22 L72 50 M117 62 L112 22 L88 50" stroke="'+accent+'" stroke-width="4"/><ellipse cx="80" cy="76" rx="42" ry="38" stroke="'+accent+'" stroke-width="3"/><ellipse cx="63" cy="74" rx="8" ry="10" stroke="'+accent+'" stroke-width="2.5"/><ellipse cx="97" cy="74" rx="8" ry="10" stroke="'+accent+'" stroke-width="2.5"/><path d="M74 87 Q80 82 86 87 Q84 94 80 95 Q76 94 74 87" stroke="'+accent+'" stroke-width="2.5"/><path d="M58 92 L22 84 M57 98 L18 99 M60 104 L27 114 M102 92 L138 84 M103 98 L142 99 M100 104 L133 114" stroke="'+accent+'" stroke-width="2.4"/><ellipse cx="80" cy="119" rx="42" ry="34" stroke="'+muted+'" stroke-width="2" opacity=".55"/>'+extra+'</g>'+
+      (mode==='relu'?'<g fill="#223049" opacity=".65"><rect x="9" y="118" width="24" height="24" rx="5"/><rect x="126" y="9" width="24" height="24" rx="5"/><rect x="116" y="121" width="30" height="25" rx="5"/></g><text x="80" y="150" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="#C7ED4F">positive activations kept</text>':'<text x="80" y="150" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="#34E0C4">edge responses</text>')+
+      '<rect x="1" y="1" width="158" height="158" rx="17" fill="none" stroke="#2A3A55"/></svg>';
+  }
+
+  function poolSvg(){
+    var vals=[0,1,1,0,0,1,4,3,4,1,1,3,2,3,1,0,4,3,4,0,0,1,2,1,0], colors=['#172238','#2A4055','#3B6572','#4F9A91','#C7ED4F'];
+    var out='<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pooled cat feature map"><rect width="160" height="160" rx="18" fill="#0D1421"/>'; var cell=25,gap=4,start=10;
+    for(var y=0;y<5;y++) for(var x=0;x<5;x++){ var v=vals[y*5+x]; out+='<rect x="'+(start+x*(cell+gap))+'" y="'+(start+y*(cell+gap))+'" width="'+cell+'" height="'+cell+'" rx="5" fill="'+colors[v]+'"/>'; }
+    return out+'<text x="80" y="153" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="#C7ED4F">compressed feature map</text><rect x="1" y="1" width="158" height="158" rx="17" fill="none" stroke="#2A3A55"/></svg>';
+  }
+
+  function textureSvg(){
+    var dots=''; for(var i=0;i<42;i++){ var x=35+((i*37)%92),y=36+((i*53)%92),r=1.4+(i%3)*.55; dots+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+(i%4===0?'#C7ED4F':'#8A7BF7')+'" opacity="'+(.35+(i%5)*.1)+'"/>'; }
+    return '<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fur texture feature map"><rect width="160" height="160" rx="18" fill="#09101A"/>'+dots+'<path d="M43 62 L48 22 L72 50 M117 62 L112 22 L88 50" stroke="#5D6E88" stroke-width="2" fill="none"/><ellipse cx="80" cy="76" rx="42" ry="38" stroke="#5D6E88" stroke-width="2" fill="none"/><text x="80" y="150" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="#8A7BF7">texture responses</text><rect x="1" y="1" width="158" height="158" rx="17" fill="none" stroke="#2A3A55"/></svg>';
+  }
+
+  function partsSvg(){
+    return '<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cat parts detected by deeper CNN layers"><rect width="160" height="160" rx="18" fill="#172238"/>'+photoShapes()+'<g fill="none" stroke-width="2.5"><rect x="36" y="15" width="35" height="48" rx="7" stroke="#34E0C4"/><rect x="50" y="58" width="62" height="31" rx="8" stroke="#8A7BF7"/><rect x="17" y="79" width="126" height="39" rx="9" stroke="#C7ED4F"/></g><g font-family="IBM Plex Mono, monospace" font-size="8" font-weight="600"><text x="39" y="13" fill="#34E0C4">EAR</text><text x="54" y="56" fill="#8A7BF7">EYES</text><text x="20" y="77" fill="#C7ED4F">WHISKERS</text></g><rect x="1" y="1" width="158" height="158" rx="17" fill="none" stroke="#2A3A55"/></svg>';
+  }
+
+  function photoSvg(prediction){
+    return '<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Stylised orange cat image"><rect width="160" height="160" rx="18" fill="#172238"/>'+photoShapes()+(prediction?'<rect x="12" y="121" width="136" height="27" rx="9" fill="#C7ED4F"/><text x="80" y="139" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="700" fill="#0E1420">CAT · 92%</text>':'')+'<rect x="1" y="1" width="158" height="158" rx="17" fill="none" stroke="#2A3A55"/></svg>';
+  }
+
+  function catSvg(mode){
+    switch(mode){
+      case 'pixels':return pixelSvg(); case 'red':return channelSvg('#FF6B6B','red'); case 'green':return channelSvg('#6BCB77','green'); case 'blue':return channelSvg('#6B9DFF','blue');
+      case 'edge':return edgeSvg('edge'); case 'relu':return edgeSvg('relu'); case 'pool':return poolSvg(); case 'prediction':return photoSvg(true); case 'whiskers':return edgeSvg('whiskers'); case 'texture':return textureSvg(); case 'parts':return partsSvg(); default:return photoSvg(false);
+    }
+  }
+  Array.prototype.slice.call(document.querySelectorAll('.cat-visual')).forEach(function(node){ node.innerHTML=catSvg(node.getAttribute('data-mode')||'photo'); });
+
+  function s(tag,attrs,text){ var e=document.createElementNS(SVG_NS,tag); for(var k in attrs)e.setAttribute(k,attrs[k]); if(text!==undefined)e.textContent=text; return e; }
+  function addText(svg,x,y,text,size,fill,anchor,weight){ var t=s('text',{x:x,y:y,'font-family':'IBM Plex Mono, monospace','font-size':size||10,fill:fill||'#9DABC2','text-anchor':anchor||'start','font-weight':weight||'400'},text); svg.appendChild(t); return t; }
+  function addCat(svg,x,y,w,mode){ var fo=s('foreignObject',{x:x,y:y,width:w,height:w}); var div=document.createElementNS(XHTML_NS,'div'); div.setAttribute('style','width:100%;height:100%;'); div.innerHTML=catSvg(mode||'photo'); fo.appendChild(div); svg.appendChild(fo); return fo; }
+
+  function buildNet(){
+    var svg=document.getElementById('catNetSvg'); if(!svg)return;
+    addText(svg,55,20,'INPUT IMAGE',9,'#5D6E88','middle','600'); addCat(svg,10,35,90,'photo'); addText(svg,55,139,'32×32×3 numbers',8,'#5D6E88','middle');
+    var cols=[{x:155,ys:[55,90,125,160,195],c:'#34E0C4'},{x:235,ys:[67,107,147,187],c:'#8A7BF7'}];
+    cols[0].ys.forEach(function(y,idx){var ln=s('line',{x1:102,y1:80+(idx-2)*10,x2:143,y2:y,stroke:'#2A3A55','stroke-width':1.2,'class':'flow'});ln.style.animationDelay=(idx*.12)+'s';svg.appendChild(ln);});
+    cols[0].ys.forEach(function(y1,i){cols[1].ys.forEach(function(y2,j){var ln=s('line',{x1:167,y1:y1,x2:223,y2:y2,stroke:'#2A3A55','stroke-width':.9,'class':'flow',opacity:.8});ln.style.animationDelay=((i+j)%7*.11)+'s';svg.appendChild(ln);});});
+    cols.forEach(function(col){col.ys.forEach(function(y){svg.appendChild(s('circle',{cx:col.x,cy:y,r:11,fill:'#223049',stroke:col.c,'stroke-width':2}));});});
+    addText(svg,155,25,'FEATURE NEURONS',8,'#5D6E88','middle','600'); addText(svg,235,25,'DEEPER NEURONS',8,'#5D6E88','middle','600');
+    var ox=303,oy=39,ow=116,oh=170; svg.appendChild(s('rect',{x:ox,y:oy,width:ow,height:oh,rx:14,fill:'#1A2334',stroke:'#2A3A55'})); addText(svg,ox+ow/2,oy+19,'OUTPUT PROBABILITIES',8,'#5D6E88','middle','600');
+    [['CAT',.92,'#34E0C4'],['DOG',.05,'#3D4B68'],['SHIP',.01,'#3D4B68']].forEach(function(r,idx){var y=oy+46+idx*38;addText(svg,ox+10,y,r[0],9,idx===0?'#34E0C4':'#9DABC2','start',idx===0?'700':'500');svg.appendChild(s('rect',{x:ox+43,y:y-10,width:59,height:10,rx:5,fill:'#0E1522'}));svg.appendChild(s('rect',{x:ox+43,y:y-10,width:Math.max(3,59*r[1]),height:10,rx:5,fill:r[2]}));addText(svg,ox+106,y,Math.round(r[1]*100)+'%',8,idx===0?'#34E0C4':'#5D6E88','end');});
+    svg.appendChild(s('rect',{x:ox+12,y:oy+143,width:92,height:20,rx:7,fill:'#C7ED4F'})); addText(svg,ox+58,oy+157,'PREDICTION: CAT',8,'#0E1420','middle','700');
+    cols[1].ys.forEach(function(y,i){var ln=s('line',{x1:247,y1:y,x2:303,y2:75+i*25,stroke:'#2A3A55','stroke-width':1,'class':'flow'});ln.style.animationDelay=(i*.15)+'s';svg.appendChild(ln);});
+  }
+
+  function buildDense(){
+    var svg=document.getElementById('catDenseSvg'); if(!svg)return; addText(svg,79,19,'CAT PIXELS',9,'#5D6E88','middle','600');
+    var cell=10,gap=2,startX=17,startY=36,pix=[],colors={0:'#172238',1:'#C97943',2:'#102032',3:'#EFB789',4:'#F6D2A8'};
+    for(var y=0;y<PIXELS.length;y++)for(var x=0;x<PIXELS[y].length;x++){var cx=startX+x*(cell+gap)+cell/2,cy=startY+y*(cell+gap)+cell/2;svg.appendChild(s('rect',{x:cx-cell/2,y:cy-cell/2,width:cell,height:cell,rx:2,fill:colors[PIXELS[y][x]]}));pix.push({x:cx,y:cy,v:PIXELS[y][x]});}
+    var neurons=[50,85,120,155,190]; pix.filter(function(p,idx){return idx%5===0||p.v==='2'||p.v==='4';}).forEach(function(p,pi){neurons.forEach(function(ny,j){var ln=s('line',{x1:p.x+4,y1:p.y,x2:330,y2:ny,stroke:'#2A3A55','stroke-width':.7,opacity:.52,'class':'flow'});ln.style.animationDelay=((pi+j)%11*.08)+'s';svg.appendChild(ln);});});
+    neurons.forEach(function(y){svg.appendChild(s('circle',{cx:344,cy:y,r:12,fill:'#223049',stroke:'#8A7BF7','stroke-width':2}));}); addText(svg,344,22,'DENSE NEURONS',9,'#5D6E88','middle','600');
+    svg.appendChild(s('rect',{x:260,y:214,width:154,height:24,rx:8,fill:'rgba(255,126,107,.09)',stroke:'rgba(255,126,107,.35)'})); addText(svg,337,230,'every pixel → every neuron',9,'#FF7E6B','middle','600'); addText(svg,79,175,'Only 10×10 shown here',8,'#5D6E88','middle');
+  }
+
+  function buildPatch(){
+    var svg=document.getElementById('catPatchSvg'); if(!svg)return; addText(svg,76,18,'CAT IMAGE',9,'#5D6E88','middle','600');
+    var cell=12,gap=2,startX=9,startY=35,colors={0:'#172238',1:'#C97943',2:'#102032',3:'#EFB789',4:'#F6D2A8'};
+    for(var y=0;y<10;y++)for(var x=0;x<10;x++)svg.appendChild(s('rect',{x:startX+x*(cell+gap),y:startY+y*(cell+gap),width:cell,height:cell,rx:2,fill:colors[PIXELS[y][x]]}));
+    var px=1,py=0,hx=startX+px*(cell+gap)-3,hy=startY+py*(cell+gap)-3,hs=3*(cell+gap)+4; svg.appendChild(s('rect',{x:hx,y:hy,width:hs,height:hs,rx:7,fill:'rgba(199,237,79,.08)',stroke:'#C7ED4F','stroke-width':3})); addText(svg,hx+hs/2,hy-7,'3×3 EAR PATCH',8,'#C7ED4F','middle','700');
+    var fx=205,fy=63,fc=30; addText(svg,250,39,'LEARNED FILTER',9,'#5D6E88','middle','600'); var weights=[-1,-1,1,-1,0,1,-1,-1,1];
+    weights.forEach(function(v,i){var x=fx+(i%3)*fc,y=fy+Math.floor(i/3)*fc;svg.appendChild(s('rect',{x:x,y:y,width:26,height:26,rx:5,fill:v>0?'rgba(52,224,196,.20)':v<0?'rgba(255,126,107,.12)':'#223049',stroke:'#2A3A55'}));addText(svg,x+13,y+18,String(v),10,v>0?'#34E0C4':v<0?'#FF7E6B':'#9DABC2','middle','600');});
+    for(var yy=0;yy<3;yy++)for(var xx=0;xx<3;xx++){var sx=startX+(px+xx)*(cell+gap)+cell,sy=startY+(py+yy)*(cell+gap)+cell/2,tx=fx+xx*fc,ty=fy+yy*fc+13;var ln=s('line',{x1:sx,y1:sy,x2:tx,y2:ty,stroke:'#34E0C4','stroke-width':.9,opacity:.45,'class':'flow'});ln.style.animationDelay=((yy*3+xx)*.1)+'s';svg.appendChild(ln);}
+    addText(svg,333,110,'×',18,'#5D6E88','middle'); svg.appendChild(s('rect',{x:355,y:82,width:58,height:58,rx:12,fill:'rgba(199,237,79,.10)',stroke:'#C7ED4F','stroke-width':2})); addText(svg,384,107,'8.4',18,'#C7ED4F','middle','700'); addText(svg,384,126,'edge found',8,'#9DABC2','middle','600'); addText(svg,249,181,'multiply matching cells, then add',8,'#5D6E88','middle'); svg.appendChild(s('path',{d:'M205 195 C245 225 330 225 384 147',fill:'none',stroke:'#34E0C4','stroke-width':1.5,'stroke-dasharray':'5 8','class':'flow'}));
+  }
+
+  buildNet(); buildDense(); buildPatch();
+})();
+</script>
+
+</body>
+</html>
